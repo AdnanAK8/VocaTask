@@ -49,17 +49,10 @@ const getCustomKeyHeaders = (): Record<string, string> => {
   const elevenlabs = localStorage.getItem('elevenlabs_api_key')?.trim();
   if (elevenlabs && elevenlabs.length > 10) headers['X-ElevenLabs-Key'] = elevenlabs;
 
-  // Authentication credentials
+  // Authentication credentials - server validates strictly from signed Bearer JWT
   const token = localStorage.getItem('vocatask_auth_token')?.trim();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
-  }
-  const userJson = localStorage.getItem('vocatask_auth_user');
-  if (userJson) {
-    try {
-      const u = JSON.parse(userJson);
-      if (u?.id) headers['X-User-Id'] = u.id;
-    } catch { }
   }
 
   return headers;

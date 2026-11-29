@@ -200,10 +200,11 @@ def to_title_case(phrase: str) -> str:
     small_words = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'if', 'in', 'of', 'on', 'or', 'the', 'to', 'v', 'via', 'with', 'ka', 'ki', 'ke', 'da', 'di', 'de'}
     words = phrase.strip().split()
     title_cased = []
+    acronyms = {'dbms', 'ddbms', 'rdbms', 'sql', 'ui', 'ux', 'api', 'ai', 'pdf', 'hr', 'it', 'dsa', 'os', 'cn'}
     for i, w in enumerate(words):
         lw = w.lower()
-        if i == 0 or lw not in small_words or lw in ('dbms', 'sql', 'ui', 'ux', 'api'):
-            if lw in ('dbms', 'sql', 'ui', 'ux', 'api', 'ai', 'pdf', 'hr', 'it'):
+        if i == 0 or lw not in small_words or lw in acronyms:
+            if lw in acronyms:
                 title_cased.append(lw.upper())
             else:
                 title_cased.append(w.capitalize())
@@ -402,6 +403,23 @@ def heuristic_parse_task(transcript: str, ref_dt: datetime) -> Dict[str, Any]:
             except (ValueError, TypeError):
                 pass
 
+    if not task_date:
+        m_day_of_month = re.search(r'\b(?:on\s+(?:the\s+)?|by\s+(?:the\s+)?)(\d{1,2})(?:st|nd|rd|th)\b', text_lower)
+        if m_day_of_month:
+            try:
+                target_day = int(m_day_of_month.group(1))
+                if 1 <= target_day <= 31:
+                    if target_day > ref_dt.day:
+                        c_month = ref_dt.month
+                        c_year = ref_dt.year
+                    else:
+                        c_month = ref_dt.month + 1 if ref_dt.month < 12 else 1
+                        c_year = ref_dt.year if ref_dt.month < 12 else ref_dt.year + 1
+                    task_date = date(c_year, c_month, target_day)
+                    matched_date_str = m_day_of_month.group(0)
+            except (ValueError, TypeError):
+                pass
+
     # 1b. Relative date keywords if no calendar date matched
     if not task_date:
         weekday_map = {
@@ -424,7 +442,7 @@ def heuristic_parse_task(transcript: str, ref_dt: datetime) -> Dict[str, Any]:
             task_date = (ref_dt + timedelta(days=2)).date()
         elif any(k in text_lower for k in ["kal", "tomorrow", "ਕੱਲ੍ਹ", "कल"]):
             task_date = (ref_dt + timedelta(days=1)).date()
-        elif any(k in text_lower for k in ["aaj", "today", "tonight", "aaj raat", "ਅੱਜ", "आज"]):
+        elif any(k in text_lower for k in ["aaj", "today", "tonight", "this evening", "this afternoon", "this morning", "aaj raat", "ਅੱਜ", "आज"]):
             task_date = ref_dt.date()
         elif any(k in text_lower for k in ["agle hafte", "next week", "ਅਗਲੇ ਹਫ਼ਤੇ"]):
             task_date = (ref_dt + timedelta(days=7)).date()
@@ -628,12 +646,21 @@ def heuristic_parse_task(transcript: str, ref_dt: datetime) -> Dict[str, Any]:
     clean_title = RE_NUMERIC_DATE.sub(' ', clean_title)
 
     conversational_phrases = [
+        "and mark it high priority", "and mark it as high priority", "mark it high priority", "mark as high priority", "mark high priority",
+        "and mark it low priority", "mark it low priority", "mark as low priority",
+        "and mark it medium priority", "mark it medium priority",
         "i have a", "i have an", "i have", "there is a", "there is an", "we have a",
         "mera ek", "meri ek", "ek", "mujhko",
         "remind me to", "remind me", "please remind me to", "can you remind me to",
         "tomorrow at", "tomorrow evening", "tomorrow morning",
         "tomorrow afternoon", "tomorrow night", "tomorrow", "today at", "today evening",
         "today morning", "today afternoon", "today night", "today", "yesterday",
+        "this evening", "this morning", "this afternoon", "this week", "next week", "agle hafte",
+        "before monday", "before tuesday", "before wednesday", "before thursday", "before friday", "before saturday", "before sunday",
+        "on monday", "on tuesday", "on wednesday", "on thursday", "on friday", "on saturday", "on sunday",
+        "by monday", "by tuesday", "by wednesday", "by thursday", "by friday", "by saturday", "by sunday",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "somwar", "mangalwar", "budhwar", "veervar", "guruwar", "shukrawar", "shaniwar", "ravivar", "aitwar",
         "day after tomorrow", "i need to", "i have to", "have to", "need to",
         "make sure to", "don't forget to", "note down", "add task", "schedule",
         "urgent", "important", "asap", "emergency", "bohot zaroori", "bahut jaruri", "bahut zaroori",

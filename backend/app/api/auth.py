@@ -39,7 +39,7 @@ async def get_auth_config():
     return AuthConfigResponse(
         google_client_id=settings.GOOGLE_CLIENT_ID,
         facebook_app_id=settings.FACEBOOK_APP_ID,
-        is_development=True
+        is_development=not settings.is_production
     )
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -99,9 +99,11 @@ def send_phone_otp(body: PhoneOtpRequest):
             success=True,
             message=f"OTP sent successfully to {body.phone}. Valid for 10 minutes.",
             phone=body.phone,
-            test_otp=otp_code,  # Provided in dev/testing mode so user can test seamlessly
+            test_otp=None if settings.is_production else otp_code,  # Never exposed in production
             expires_in_seconds=expires_in
         )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except DatabaseUnavailableError:
         raise
     except Exception as e:
@@ -147,6 +149,8 @@ async def google_auth(body: SocialAuthRequest):
             token=token,
             message=f"Google authentication successful! Welcome, {user.name}."
         )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
     except DatabaseUnavailableError:
         raise
     except Exception as e:
@@ -169,6 +173,8 @@ async def facebook_auth(body: SocialAuthRequest):
             token=token,
             message=f"Facebook authentication successful! Welcome, {user.name}."
         )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
     except DatabaseUnavailableError:
         raise
     except Exception as e:

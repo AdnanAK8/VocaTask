@@ -66,6 +66,16 @@ async def unhandled_exception_handler(_request, exc: Exception):
     )
 
 
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+    return response
+
 # CORS is intentionally limited to explicitly configured frontend origins.
 app.add_middleware(
     RateLimitMiddleware,

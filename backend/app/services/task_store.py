@@ -54,10 +54,12 @@ def _row_to_task(row: dict) -> Task:
     )
 
 
-def create_task(data: TaskCreate, user_id: Optional[str] = None) -> Task:
+def create_task(data: TaskCreate, user_id: str) -> Task:
+    if not user_id:
+        raise ValueError("user_id is required to create a task.")
     task_id = str(uuid.uuid4())
     now_iso = datetime.now().isoformat()
-    effective_user_id = user_id or getattr(data, "user_id", None)
+    effective_user_id = str(user_id)
 
     params = (
         task_id,
@@ -196,7 +198,10 @@ def delete_task(task_id: str, user_id: Optional[str] = None) -> bool:
                     (task_id, user_id),
                 )
             else:
-                cursor.execute("DELETE FROM tasks WHERE id = %s", (task_id,))
+                cursor.execute(
+                    "DELETE FROM tasks WHERE id = %s",
+                    (task_id,),
+                )
             deleted = cursor.rowcount > 0
     return deleted
 

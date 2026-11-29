@@ -18,11 +18,12 @@ export const WORD_TO_NUMBER: Record<string, number> = {
 export function toTitleCase(phrase: string): string {
   if (!phrase) return phrase;
   const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'if', 'in', 'of', 'on', 'or', 'the', 'to', 'via', 'with', 'ka', 'ki', 'ke', 'da', 'di', 'de']);
+  const acronyms = new Set(['dbms', 'ddbms', 'rdbms', 'sql', 'ui', 'ux', 'api', 'ai', 'pdf', 'hr', 'it', 'dsa', 'os', 'cn']);
   const words = phrase.trim().split(/\s+/);
   return words
     .map((w, i) => {
       const lw = w.toLowerCase();
-      if (['dbms', 'sql', 'ui', 'ux', 'api', 'ai', 'pdf', 'hr', 'it'].includes(lw)) {
+      if (acronyms.has(lw)) {
         return lw.toUpperCase();
       }
       if (i === 0 || !smallWords.has(lw)) {
@@ -225,25 +226,47 @@ export function heuristicParseTask(transcript: string): ExtractedTask {
       }
     }
 
-    if (['parson', 'day after tomorrow', 'ਪਰਸੋਂ', 'परसों'].some((k) => textLower.includes(k))) {
-      scheduledDate = dayAfter.toISOString().split('T')[0];
-    } else if (['kal', 'tomorrow', 'ਕੱਲ੍ਹ', 'कल'].some((k) => textLower.includes(k))) {
-      scheduledDate = tomorrow.toISOString().split('T')[0];
-    } else if (['aaj', 'today', 'tonight', 'aaj raat', 'ਅੱਜ', 'आज'].some((k) => textLower.includes(k))) {
-      scheduledDate = now.toISOString().split('T')[0];
-    } else if (['3 din baad', 'in 3 days'].some((k) => textLower.includes(k))) {
-      scheduledDate = in3Days.toISOString().split('T')[0];
-    } else if (['agle hafte', 'next week', 'ਅਗਲੇ ਹਫ਼ਤੇ'].some((k) => textLower.includes(k))) {
-      scheduledDate = nextWeek.toISOString().split('T')[0];
-    } else if (matchedWeekday !== null) {
-      const currentDay = now.getDay();
-      let daysToAdd = (matchedWeekday - currentDay + 7) % 7;
-      if (daysToAdd === 0) daysToAdd = 7;
-      const targetDate = new Date(now);
-      targetDate.setDate(targetDate.getDate() + daysToAdd);
-      scheduledDate = targetDate.toISOString().split('T')[0];
-    } else {
-      scheduledDate = tomorrow.toISOString().split('T')[0];
+    // Day of the month: e.g. "on the 5th", "by the 5th"
+    const mDayOfMonth = textLower.match(/\b(?:on\s+(?:the\s+)?|by\s+(?:the\s+)?)(\d{1,2})(?:st|nd|rd|th)\b/i);
+    if (mDayOfMonth) {
+      const targetDay = parseInt(mDayOfMonth[1], 10);
+      if (targetDay >= 1 && targetDay <= 31) {
+        let cMonth = now.getMonth();
+        let cYear = now.getFullYear();
+        if (targetDay <= now.getDate()) {
+          cMonth += 1;
+          if (cMonth > 11) {
+            cMonth = 0;
+            cYear += 1;
+          }
+        }
+        const targetDate = new Date(cYear, cMonth, targetDay);
+        scheduledDate = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+        matchedDateStr = mDayOfMonth[0];
+      }
+    }
+
+    if (!scheduledDate) {
+      if (['parson', 'day after tomorrow', 'ਪਰਸੋਂ', 'परसों'].some((k) => textLower.includes(k))) {
+        scheduledDate = dayAfter.toISOString().split('T')[0];
+      } else if (['kal', 'tomorrow', 'ਕੱਲ੍ਹ', 'कल'].some((k) => textLower.includes(k))) {
+        scheduledDate = tomorrow.toISOString().split('T')[0];
+      } else if (['aaj', 'today', 'tonight', 'this evening', 'this morning', 'this afternoon', 'aaj raat', 'ਅੱਜ', 'आज'].some((k) => textLower.includes(k))) {
+        scheduledDate = now.toISOString().split('T')[0];
+      } else if (['3 din baad', 'in 3 days'].some((k) => textLower.includes(k))) {
+        scheduledDate = in3Days.toISOString().split('T')[0];
+      } else if (['agle hafte', 'next week', 'ਅਗਲੇ ਹਫ਼ਤੇ'].some((k) => textLower.includes(k))) {
+        scheduledDate = nextWeek.toISOString().split('T')[0];
+      } else if (matchedWeekday !== null) {
+        const currentDay = now.getDay();
+        let daysToAdd = (matchedWeekday - currentDay + 7) % 7;
+        if (daysToAdd === 0) daysToAdd = 7;
+        const targetDate = new Date(now);
+        targetDate.setDate(targetDate.getDate() + daysToAdd);
+        scheduledDate = targetDate.toISOString().split('T')[0];
+      } else {
+        scheduledDate = tomorrow.toISOString().split('T')[0];
+      }
     }
   }
 
@@ -390,10 +413,19 @@ export function heuristicParseTask(transcript: string): ExtractedTask {
   cleanTitle = cleanTitle.replace(reNumericDate, ' ');
 
   const stripPhrases = [
+    'and mark it high priority', 'and mark it as high priority', 'mark it high priority', 'mark as high priority', 'mark high priority',
+    'and mark it low priority', 'mark it low priority', 'mark as low priority',
+    'and mark it medium priority', 'mark it medium priority',
     'i have a', 'i have an', 'i have', 'there is a', 'there is an', 'we have a',
     'mera ek', 'meri ek', 'ek', 'mujhko',
     'remind me to', 'remind me', 'tomorrow at', 'tomorrow evening', 'tomorrow morning', 'tomorrow night', 'tomorrow',
     'today at', 'today evening', 'today morning', 'today night', 'today', 'kal shaam', 'kal subah', 'kal raat', 'kal dopahar', 'kal',
+    'this evening', 'this morning', 'this afternoon', 'next week', 'this week', 'agle hafte',
+    'before monday', 'before tuesday', 'before wednesday', 'before thursday', 'before friday', 'before saturday', 'before sunday',
+    'on monday', 'on tuesday', 'on wednesday', 'on thursday', 'on friday', 'on saturday', 'on sunday',
+    'by monday', 'by tuesday', 'by wednesday', 'by thursday', 'by friday', 'by saturday', 'by sunday',
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+    'somwar', 'mangalwar', 'budhwar', 'veervar', 'guruwar', 'shukrawar', 'shaniwar', 'ravivar', 'aitwar',
     'aaj shaam', 'aaj subah', 'aaj raat', 'aaj', 'parson', 'karna hai', 'karni hai', 'jana hai', 'jani hai', 'dena hai', 'deni hai',
     'karna', 'jana', 'hai', 'baje', 'कल सुबह', 'कल शाम', 'कल रात', 'कल', 'आज सुबह', 'आज शाम', 'आज', 'परसों', 'ਕੱਲ੍ਹ ਸ਼ਾਮ', 'ਕੱਲ੍ਹ ਸਵੇਰੇ', 'ਕੱਲ੍ਹ',
   ];

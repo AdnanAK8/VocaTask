@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "VoiceTasks AI API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
+    ENVIRONMENT: str = "development"
 
     # API Keys
     GROQ_API_KEY: str = ""
@@ -66,10 +67,24 @@ class Settings(BaseSettings):
 
     # Authentication & OAuth Settings
     JWT_SECRET_KEY: str = ""
+    ALLOW_DEMO_OTP: bool = False
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     FACEBOOK_APP_ID: str = ""
     FACEBOOK_APP_SECRET: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() == "production"
+
+    @property
+    def effective_jwt_secret(self) -> str:
+        key = self.JWT_SECRET_KEY or os.environ.get("JWT_SECRET_KEY", "")
+        if key.strip():
+            return key.strip()
+        if self.is_production:
+            raise RuntimeError("CRITICAL: JWT_SECRET_KEY must be set in production environment!")
+        return "vocatask-dev-jwt-secret-key-32-bytes-minimum!"
 
     @property
     def database_connection_string(self) -> str:

@@ -35,7 +35,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         else:
             bucket, limit = "api", self.requests_per_minute
 
-        client_ip = request.client.host if request.client else "unknown"
+        forwarded_for = request.headers.get("X-Forwarded-For")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip()
+        else:
+            client_ip = request.client.host if request.client else "unknown"
         key = (client_ip, bucket)
         now = monotonic()
         timestamps = self.requests.setdefault(key, deque())

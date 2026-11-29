@@ -15,15 +15,90 @@ class TestTasksApi(unittest.TestCase):
     def setUpClass(cls):
         cls.db_type = setup_test_database()
         cls.client = TestClient(app)
+        from app.services import auth_store
+        cls.user, cls.token = auth_store.register_email_user(
+            name="Tasks Tester",
+            email=f"tasktester_{id(cls)}@example.com",
+            password="SecurePassword123!"
+        )
+        cls.auth_headers = {"Authorization": f"Bearer {cls.token}"}
 
     @classmethod
     def tearDownClass(cls):
         teardown_test_database()
 
     def setUp(self):
+        self.client.headers.clear()
+        self.client.headers.update(self.auth_headers)
         with task_store.get_db_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute("DELETE FROM tasks")
+
+    def test_unauthenticated_request_returns_401(self):
+        self.client.headers.clear()
+        res = self.client.get("/api/tasks")
+        self.assertEqual(res.status_code, 401)
+        self.assertIn("Authentication required", res.json()["detail"])
+
+    def test_invalid_token_returns_401(self):
+        self.client.headers.clear()
+        res = self.client.get("/api/tasks", headers={"Authorization": "Bearer invalid.tampered.token"})
+        self.assertEqual(res.status_code, 401)
+
+    def test_expired_token_returns_401(self):
+        from app.services import auth_store
+        expired_token = auth_store.create_access_token(
+            user_id="expired-user",
+            name="Expired User",
+            expires_in_seconds=-100
+        )
+        self.client.headers.clear()
+        res = self.client.get("/api/tasks", headers={"Authorization": f"Bearer {expired_token}"})
+        self.assertEqual(res.status_code, 401)
+
+    def test_user_isolation_and_idor_prevention(self):
+        from app.services import auth_store
+        # User 1 creates task
+        task = self.client.post("/api/tasks", json={"title": "Confidential Project Task"}).json()
+        task_id = task["id"]
+
+        # User 2 logs in
+        _user2, token2 = auth_store.register_email_user(
+            name="Another User",
+            email=f"user2_{id(self)}@example.com",
+            password="AnotherPassword123!"
+        )
+        user2_headers = {"Authorization": f"Bearer {token2}"}
+
+        # User 2 attempts to read User 1's task
+        res_get = self.client.get(f"/api/tasks/{task_id}", headers=user2_headers)
+        self.assertEqual(res_get.status_code, 404)
+
+        # User 2 attempts to modify User 1's task
+        res_patch = self.client.patch(
+            f"/api/tasks/{task_id}",
+            json={"title": "Hacked Title"},
+            headers=user2_headers
+        )
+        self.assertEqual(res_patch.status_code, 404)
+
+        # User 2 attempts to toggle User 1's task
+        res_toggle = self.client.patch(f"/api/tasks/{task_id}/toggle", headers=user2_headers)
+        self.assertEqual(res_toggle.status_code, 404)
+
+        # User 2 attempts to delete User 1's task
+        res_delete = self.client.delete(f"/api/tasks/{task_id}", headers=user2_headers)
+        self.assertEqual(res_delete.status_code, 404)
+
+        # User 2 listing tasks should not see User 1's task
+        res_list = self.client.get("/api/tasks", headers=user2_headers)
+        self.assertEqual(res_list.status_code, 200)
+        self.assertEqual(len(res_list.json()), 0)
+
+        # User 1 still has their task intact
+        res_user1 = self.client.get(f"/api/tasks/{task_id}")
+        self.assertEqual(res_user1.status_code, 200)
+        self.assertEqual(res_user1.json()["title"], "Confidential Project Task")
 
     def test_create_task_full(self):
         payload = {
@@ -160,6 +235,7 @@ class TestTasksApi(unittest.TestCase):
 class TestTasksApiWithoutDatabase(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        self.client.headers["Authorization"] = "Bearer test_token_without_db"
         self.task = Task(
             id="task-id",
             title="API task",

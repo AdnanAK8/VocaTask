@@ -1,43 +1,95 @@
-import React from 'react';
-import { Check, Trash2, Calendar, Clock } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Check, Trash2, Calendar, Clock, AlertCircle, Bell, BellOff, Pencil, Mic } from 'lucide-react';
 import type { Task } from '../types/task';
 
 interface TaskCardProps {
   task: Task;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onEdit: (task: Task) => void;
+  onToggleReminder: (task: Task) => void;
+  isDeleting?: boolean;
 }
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onDelete }) => {
+function computeRelativeDateStrings() {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const tomorrowObj = new Date(Date.now() + 86400000);
+  const tomorrow = `${tomorrowObj.getFullYear()}-${String(tomorrowObj.getMonth() + 1).padStart(2, '0')}-${String(tomorrowObj.getDate()).padStart(2, '0')}`;
+  const yesterdayObj = new Date(Date.now() - 86400000);
+  const yesterday = `${yesterdayObj.getFullYear()}-${String(yesterdayObj.getMonth() + 1).padStart(2, '0')}-${String(yesterdayObj.getDate()).padStart(2, '0')}`;
+  return { today, tomorrow, yesterday };
+}
+
+function checkIsOverdue(task: Task, todayStr: string): boolean {
+  if (task.status === 'completed' || !task.scheduled_date) return false;
+  if (task.scheduled_date < todayStr) return true;
+  if (task.scheduled_date === todayStr && task.scheduled_time) {
+    const [h, m] = task.scheduled_time.split(':').map(Number);
+    if (!Number.isNaN(h) && !Number.isNaN(m)) {
+      const now = new Date();
+      const taskMinutes = h * 60 + m;
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      return taskMinutes < currentMinutes;
+    }
+  }
+  return false;
+}
+
+export const TaskCard: React.FC<TaskCardProps> = ({
+  task,
+  onToggle,
+  onDelete,
+  onEdit,
+  onToggleReminder,
+  isDeleting = false,
+}) => {
   const isCompleted = task.status === 'completed';
+  const [dateInfo] = useState(() => computeRelativeDateStrings());
 
-  const [dates] = React.useState(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-    return { today, tomorrow };
-  });
+  // Determine if task is overdue
+  const isOverdue = useMemo(() => {
+    return checkIsOverdue(task, dateInfo.today);
+  }, [task, dateInfo.today]);
 
+  // Format date and time
   const formatDateTime = () => {
     if (!task.scheduled_date && !task.scheduled_time) return null;
-    
-    let dateStr = task.scheduled_date || '';
-    if (task.scheduled_date) {
-      if (task.scheduled_date === dates.today) dateStr = 'Today';
-      else if (task.scheduled_date === dates.tomorrow) dateStr = 'Tomorrow';
+
+    let dateLabel = task.scheduled_date || '';
+    if (task.scheduled_date === dateInfo.today) dateLabel = 'Today';
+    else if (task.scheduled_date === dateInfo.tomorrow) dateLabel = 'Tomorrow';
+    else if (task.scheduled_date === dateInfo.yesterday) dateLabel = 'Yesterday';
+    else if (task.scheduled_date) {
+      const parsed = new Date(`${task.scheduled_date}T00:00:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        dateLabel = parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+    }
+
+    let timeLabel = task.scheduled_time || '';
+    if (task.scheduled_time) {
+      const [hours, minutes] = task.scheduled_time.split(':').map(Number);
+      if (!Number.isNaN(hours) && !Number.isNaN(minutes)) {
+        timeLabel = new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      }
     }
 
     return (
-      <div className="flex items-center gap-3 text-[11px] text-slate-400">
-        {dateStr && (
-          <span className="flex items-center gap-1 text-indigo-400 font-medium">
-            <Calendar className="w-3 h-3" />
-            <span>{dateStr}</span>
+      <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+        {dateLabel && (
+          <span className={`inline-flex items-center gap-1 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-600'}`}>
+            <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{dateLabel}</span>
           </span>
         )}
-        {task.scheduled_time && (
-          <span className="flex items-center gap-1">
-            <Clock className="w-3 h-3" />
-            <span>{task.scheduled_time}</span>
+        {timeLabel && (
+          <span className={`inline-flex items-center gap-1 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
+            <Clock className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>{timeLabel}</span>
           </span>
         )}
       </div>
@@ -47,68 +99,93 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onDelete }) 
   const getPriorityStyle = () => {
     switch (task.priority) {
       case 'high':
-        return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+        return 'bg-rose-50 text-rose-700 border-rose-200';
       case 'medium':
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+        return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'low':
       default:
-        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     }
   };
 
   const getCategoryColor = () => {
     switch (task.category) {
       case 'study':
-        return 'text-blue-400 bg-blue-500/10 border-blue-500/20';
+        return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'work':
-        return 'text-purple-400 bg-purple-500/10 border-purple-500/20';
+        return 'bg-purple-50 text-purple-700 border-purple-200';
       case 'health':
-        return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'finance':
-        return 'text-amber-400 bg-amber-500/10 border-amber-500/20';
+        return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'personal':
-        return 'text-rose-400 bg-rose-500/10 border-rose-500/20';
+        return 'bg-pink-50 text-pink-700 border-pink-200';
+      case 'general':
       default:
-        return 'text-slate-400 bg-slate-500/10 border-slate-500/20';
+        return 'bg-slate-100 text-slate-700 border-slate-200';
     }
   };
 
   return (
-    <div
-      className={`group relative rounded-2xl border transition-all duration-200 p-4 ${
+    <article
+      className={`group relative rounded-2xl border p-4 transition-all duration-200 ${
+        isDeleting ? 'opacity-0 scale-95 duration-300' : 'opacity-100 scale-100'
+      } ${
         isCompleted
-          ? 'bg-slate-950/40 border-slate-800/50 opacity-60'
-          : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:shadow-lg shadow-black/20'
+          ? 'bg-slate-50/70 border-slate-200/60 opacity-65'
+          : isOverdue
+          ? 'bg-rose-50/30 border-rose-200/80 shadow-sm hover:border-rose-300'
+          : 'bg-white border-slate-200/80 shadow-sm hover:border-slate-300 hover:shadow-md'
       }`}
+      role="listitem"
     >
       <div className="flex items-start justify-between gap-3">
-        {/* Left: Checkbox & Details */}
-        <div className="flex items-start space-x-3 flex-1 min-w-0">
+        {/* Left: Checkbox & Main Info */}
+        <div className="flex items-start gap-3 flex-1 min-w-0">
           <button
+            type="button"
             onClick={() => onToggle(task.id)}
-            aria-label={isCompleted ? 'Mark incomplete' : 'Mark complete'}
-            className={`mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+            aria-label={isCompleted ? `Mark ${task.title} as incomplete` : `Mark ${task.title} as complete`}
+            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 transition-all ${
               isCompleted
-                ? 'bg-emerald-600 border-emerald-500 text-white'
-                : 'border-slate-700 bg-slate-950 hover:border-indigo-500'
+                ? 'bg-[#4b6b5b] border-[#4b6b5b] text-white shadow-sm'
+                : 'border-slate-300 bg-white hover:border-[#4b6b5b] hover:bg-slate-50'
             }`}
           >
             {isCompleted && <Check className="w-3.5 h-3.5 stroke-[3]" />}
           </button>
 
           <div className="space-y-1.5 flex-1 min-w-0">
-            <h4
-              className={`text-sm font-semibold tracking-tight transition-colors truncate ${
-                isCompleted ? 'line-through text-slate-500' : 'text-slate-100'
-              }`}
-            >
-              {task.title}
-            </h4>
+            {/* Title & Overdue tag */}
+            <div className="flex flex-wrap items-center gap-2">
+              <h3
+                className={`text-sm font-semibold tracking-tight transition-colors break-words ${
+                  isCompleted ? 'line-through text-slate-400 font-normal' : 'text-slate-800'
+                }`}
+              >
+                {task.title}
+              </h3>
 
+              {isOverdue && !isCompleted && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300/80 uppercase tracking-wide">
+                  <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                  Overdue
+                </span>
+              )}
+            </div>
+
+            {/* Description if present */}
+            {task.description && (
+              <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                {task.description}
+              </p>
+            )}
+
+            {/* Schedule date & time */}
             {formatDateTime()}
 
             {/* Badges: Category & Priority */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border capitalize ${getCategoryColor()}`}>
                 {task.category}
               </span>
@@ -116,30 +193,62 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onDelete }) 
                 {task.priority}
               </span>
               {task.language && task.language !== 'auto' && (
-                <span className="text-[10px] text-slate-500 px-1.5 py-0.5 rounded bg-slate-950 font-mono">
+                <span className="text-[10px] text-slate-500 px-1.5 py-0.5 rounded bg-slate-100 font-mono border border-slate-200">
                   {task.language}
                 </span>
               )}
             </div>
 
-            {/* Original speech whisper quote */}
+            {/* Spoken transcript quote */}
             {task.original_transcript && (
-              <p className="text-[11px] text-slate-500 italic truncate pt-0.5">
-                🎙️ "{task.original_transcript}"
+              <p className="text-[11px] text-slate-500 italic truncate pt-1 flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100">
+                <Mic className="w-3 h-3 text-[#4b6b5b] flex-shrink-0" />
+                <span className="truncate">"{task.original_transcript}"</span>
               </p>
             )}
           </div>
         </div>
 
-        {/* Right: Delete Action */}
-        <button
-          onClick={() => onDelete(task.id)}
-          aria-label="Delete task"
-          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800/80 transition-all flex-shrink-0"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1 flex-shrink-0 pt-0.5">
+          {/* Reminder Toggle */}
+          <button
+            type="button"
+            onClick={() => onToggleReminder(task)}
+            aria-label={task.reminder_required ? 'Disable reminder' : 'Enable reminder'}
+            title={task.reminder_required ? 'Reminder alert active (click to mute)' : 'Reminder muted (click to enable)'}
+            className={`p-1.5 rounded-lg transition-colors ${
+              task.reminder_required
+                ? 'text-[#4b6b5b] bg-[#e9f0eb] hover:bg-[#dbe6df]'
+                : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {task.reminder_required ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+          </button>
+
+          {/* Edit */}
+          <button
+            type="button"
+            onClick={() => onEdit(task)}
+            aria-label={`Edit ${task.title}`}
+            title="Edit task"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+
+          {/* Delete */}
+          <button
+            type="button"
+            onClick={() => onDelete(task.id)}
+            aria-label={`Delete ${task.title}`}
+            title="Delete task"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
-    </div>
+    </article>
   );
 };

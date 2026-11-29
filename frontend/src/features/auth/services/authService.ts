@@ -36,8 +36,11 @@ export const authService = {
     localStorage.removeItem(USER_KEY);
   },
 
-  // ponytail: standard local user generator for offline/local resilience
+  // Standard local user generator for offline/local resilience in development
   createLocalFallbackUser(email: string, name?: string): User {
+    if (!import.meta.env.DEV) {
+      throw new Error('Connection to the VocaTask server is required. Please check your internet or server status.');
+    }
     const cleanEmail = email.trim().toLowerCase();
     const stored = this.getStoredUser();
     if (stored && stored.email === cleanEmail) {
@@ -178,9 +181,12 @@ export const authService = {
       return await res.json();
     } catch (err) {
       if (err instanceof TypeError && err.message.includes('fetch')) {
+        if (!import.meta.env.DEV) {
+          throw new Error('Unable to reach authentication server. Please check your network connection.');
+        }
         return {
           success: true,
-          message: `OTP sent to ${phone}. Valid for 10 minutes.`,
+          message: `[Dev] OTP sent to ${phone}. Valid for 10 minutes.`,
           phone,
           test_otp: '123456',
           expires_in_seconds: 600,
@@ -208,6 +214,9 @@ export const authService = {
       return data.user;
     } catch (err) {
       if (err instanceof TypeError && err.message.includes('fetch')) {
+        if (!import.meta.env.DEV) {
+          throw new Error('Unable to reach authentication server. Please check your network connection.');
+        }
         const cleanName = name?.trim() || `User ${phone.slice(-4)}`;
         const fallbackUser: User = {
           id: `local_phone_${Date.now()}`,
@@ -247,6 +256,9 @@ export const authService = {
       return data.user;
     } catch (err) {
       if (err instanceof TypeError && err.message.includes('fetch')) {
+        if (!import.meta.env.DEV) {
+          throw new Error('Unable to reach authentication server. Please check your network connection.');
+        }
         const fallbackName = name?.trim() || 'Google User';
         const fallbackUser: User = {
           id: `local_google_${Date.now()}`,
