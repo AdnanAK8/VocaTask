@@ -1,0 +1,29 @@
+aws_region            = "ap-south-1"
+github_repository     = "Sarabjeet-singh-Grimreaper/VocaTask"
+github_branch         = "main"
+github_connection_arn = "arn:aws:codeconnections:ap-south-1:123456789012:connection/replace-me"
+
+vpc_id = "vpc-0123456789abcdef0"
+
+public_subnet_ids = [
+  "subnet-0123456789abcdef0",
+  "subnet-0123456789abcdef1",
+]
+
+private_subnet_ids = [
+  "subnet-0123456789abcdef2",
+  "subnet-0123456789abcdef3",
+]
+
+database_security_group_id = "sg-0123456789abcdef0"
+
+# Create these secrets in Secrets Manager first. DATABASE_URL must use the
+# database's private hostname and port, not localhost or a developer SSH tunnel.
+backend_secret_arns = {
+  DATABASE_URL   = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:vocatask/database-url-replace"
+  JWT_SECRET_KEY = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:vocatask/jwt-secret-replace"
+}
+
+# For HTTPS, request/validate an ACM certificate in this same region, then set:
+# domain_name         = "app.example.com"
+# acm_certificate_arn = "arn:aws:acm:ap-south-1:123456789012:certificate/replace-me"

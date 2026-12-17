@@ -40,3 +40,12 @@ node_modules/
 frontend/node_modules/
 dist/
 frontend/dist/
+
+# Terraform local state and variables
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
