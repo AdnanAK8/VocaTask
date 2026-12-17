@@ -108,6 +108,13 @@ async def process_audio_task(
         raise
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        logger.error(f"Error processing audio task: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    except RuntimeError as re_err:
+        logger.warning("Audio transcription runtime error: %s", re_err)
+        status_code = 503 if "not configured" in str(re_err).lower() else 502
+        raise HTTPException(status_code=status_code, detail=str(re_err))
+    except Exception:
+        logger.exception("Unexpected error processing audio task")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to process audio recording. Please try again or type your task.",
+        )

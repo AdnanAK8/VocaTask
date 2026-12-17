@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { 
-  Check, X, Calendar, Clock, AlertTriangle, 
-  Tag, MessageSquareQuote, Sparkles, Bell 
+import React, { useEffect, useState } from 'react';
+import {
+  Check, X, Calendar, Clock, AlertTriangle,
+  Tag, MessageSquareQuote, Sparkles, Bell,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ExtractedTask, TaskCreateInput, PriorityType, CategoryType } from '../types/task';
+import { formatLocalDate } from '../utils/dateUtils';
 
 interface TaskConfirmModalProps {
   extractedTask: ExtractedTask;
@@ -26,29 +27,49 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const categories: { label: string; value: CategoryType; color: string }[] = [
-    { label: 'Study 📚', value: 'study', color: 'border-blue-500/40 text-blue-400 bg-blue-500/10' },
-    { label: 'Work 💼', value: 'work', color: 'border-purple-500/40 text-purple-400 bg-purple-500/10' },
-    { label: 'Health 🏃', value: 'health', color: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10' },
-    { label: 'Finance 💰', value: 'finance', color: 'border-amber-500/40 text-amber-400 bg-amber-500/10' },
-    { label: 'Personal 🤝', value: 'personal', color: 'border-rose-500/40 text-rose-400 bg-rose-500/10' },
-    { label: 'General 📌', value: 'general', color: 'border-slate-500/40 text-slate-400 bg-slate-500/10' },
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSaving, onCancel]);
+
+  const categories: { label: string; value: CategoryType; activeClass: string }[] = [
+    { label: 'Study', value: 'study', activeClass: 'border-[#96a47b] text-[#4d5935] bg-[#edf0e2]' },
+    { label: 'Work', value: 'work', activeClass: 'border-[#8fa3b8] text-[#3a526a] bg-[#e8eef5]' },
+    { label: 'Health', value: 'health', activeClass: 'border-[#84a694] text-[#395747] bg-[#e9f0eb]' },
+    { label: 'Finance', value: 'finance', activeClass: 'border-[#cfa862] text-[#7c5b21] bg-[#f8efdf]' },
+    { label: 'Personal', value: 'personal', activeClass: 'border-[#cca092] text-[#835344] bg-[#f6ebe7]' },
+    { label: 'General', value: 'general', activeClass: 'border-[#b9c2bc] text-[#48524c] bg-[#eef1ee]' },
   ];
+
+  const [datePresets] = useState(() => {
+    const now = new Date();
+    return {
+      todayStr: formatLocalDate(now),
+      tomorrowStr: formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)),
+      twoDaysStr: formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)),
+    };
+  });
+  const { todayStr, tomorrowStr, twoDaysStr } = datePresets;
 
   const handleSave = async () => {
     if (!title.trim() || isSaving) return;
     setSaveError('');
     setIsSaving(true);
 
-    // Trigger celebration confetti
     try {
       confetti({
-        particleCount: 50,
-        spread: 60,
+        particleCount: 48,
+        spread: 58,
         origin: { y: 0.75 },
+        colors: ['#4b6b5b', '#6c8c79', '#b8893d'],
       });
     } catch {
-      // Ignored if confetti fails
+      // Celebration animation is optional.
     }
 
     try {
@@ -70,30 +91,33 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
     }
   };
 
-  const setRelativeDate = (daysAhead: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + daysAhead);
-    setScheduledDate(d.toISOString().split('T')[0]);
-  };
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-        
+    <div
+      className="fixed inset-0 z-50 bg-[#252b28]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-task-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isSaving) onCancel();
+      }}
+    >
+      <div className="bg-white border border-[#dfe6e0] rounded-t-3xl sm:rounded-3xl w-full max-w-lg overflow-hidden shadow-[0_24px_64px_rgba(37,43,40,0.2)] flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+        <div className="px-6 py-4 border-b border-[#e8ede8] flex items-center justify-between bg-[#f7f8f5]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#e9f0eb] border border-[#cad9cf] flex items-center justify-center text-[#4b6b5b]">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">AI Understood This Task</h3>
-              <p className="text-xs text-slate-400">Review or adjust before saving</p>
+              <h3 id="confirm-task-title" className="text-sm font-bold text-[#252b28]">Review extracted task</h3>
+              <p className="text-xs text-[#636e68]">Adjust any field before saving</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            aria-label="Discard task"
+            className="p-2 rounded-full border border-[#dfe6e0] bg-white text-[#636e68] hover:text-[#252b28] hover:bg-[#f7f8f5] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -101,15 +125,14 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="p-6 space-y-5 overflow-y-auto">
-          {/* Original Speech Context */}
           {extractedTask.original_transcript && (
-            <div className="p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-800/40 flex items-start gap-2.5">
-              <MessageSquareQuote className="w-4 h-4 text-indigo-400 flex-shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <span className="text-indigo-300 font-semibold">You said: </span>
-                <span className="text-slate-200 italic">"{extractedTask.original_transcript}"</span>
+            <div className="p-3.5 rounded-2xl bg-[#e9f0eb]/70 border border-[#d4e1d8] flex items-start gap-2.5">
+              <MessageSquareQuote className="w-4 h-4 text-[#4b6b5b] flex-shrink-0 mt-0.5" />
+              <div className="text-xs leading-relaxed">
+                <span className="text-[#395747] font-semibold">You said: </span>
+                <span className="text-[#252b28] italic">“{extractedTask.original_transcript}”</span>
                 {extractedTask.language && (
-                  <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/20 text-[10px] text-indigo-300 uppercase font-mono">
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-white border border-[#cad9cf] text-[10px] text-[#395747] uppercase font-mono">
                     {extractedTask.language}
                   </span>
                 )}
@@ -119,74 +142,73 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
 
           {/* Title Input */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300">Task Title</label>
+            <label htmlFor="confirm-title-input" className="text-xs font-bold text-[#252b28]">Task title</label>
             <input
+              id="confirm-title-input"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Submit DBMS assignment"
-              className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+              placeholder="e.g. Submit DBMS Assignment"
+              className="w-full bg-[#f7f8f5] border border-[#dfe6e0] rounded-xl px-4 py-3 text-sm font-medium text-[#252b28] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b] focus:bg-white transition-all"
             />
           </div>
 
           {/* Date Picker & Presets */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#252b28] flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#4b6b5b]" />
               <span>Date</span>
             </label>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setRelativeDate(0)}
-                className="px-3 py-1.5 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => setRelativeDate(1)}
-                className="px-3 py-1.5 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              >
-                Tomorrow
-              </button>
-              <button
-                type="button"
-                onClick={() => setRelativeDate(2)}
-                className="px-3 py-1.5 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              >
-                In 2 Days
-              </button>
+              {[
+                { label: 'Today', val: todayStr },
+                { label: 'Tomorrow', val: tomorrowStr },
+                { label: 'In 2 days', val: twoDaysStr },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setScheduledDate(preset.val)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    scheduledDate === preset.val
+                      ? 'bg-[#4b6b5b] border-[#4b6b5b] text-white'
+                      : 'bg-[#f7f8f5] border-[#dfe6e0] hover:bg-[#e9f0eb] text-[#252b28]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
               <input
                 type="date"
+                aria-label="Custom date"
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="bg-[#f7f8f5] border border-[#dfe6e0] rounded-xl px-3 py-1.5 text-xs text-[#252b28] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b]"
               />
             </div>
           </div>
 
           {/* Time Picker & Presets */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#252b28] flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#4b6b5b]" />
               <span>Time</span>
             </label>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: '09:00 AM (Morning)', val: '09:00' },
-                { label: '02:00 PM (Afternoon)', val: '14:00' },
-                { label: '06:00 PM (Evening)', val: '18:00' },
-                { label: '08:00 PM (Night)', val: '20:00' },
+                { label: '9:00 AM', val: '09:00' },
+                { label: '2:00 PM', val: '14:00' },
+                { label: '6:00 PM', val: '18:00' },
+                { label: '8:00 PM', val: '20:00' },
               ].map((t) => (
                 <button
                   key={t.val}
                   type="button"
                   onClick={() => setScheduledTime(t.val)}
-                  className={`px-3 py-1.5 rounded-xl text-xs transition-colors ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                     scheduledTime === t.val
-                      ? 'bg-indigo-600 text-white font-medium shadow-md shadow-indigo-600/30'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                      ? 'bg-[#4b6b5b] border-[#4b6b5b] text-white'
+                      : 'bg-[#f7f8f5] border-[#dfe6e0] hover:bg-[#e9f0eb] text-[#252b28]'
                   }`}
                 >
                   {t.label}
@@ -194,17 +216,18 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
               ))}
               <input
                 type="time"
+                aria-label="Custom time"
                 value={scheduledTime}
                 onChange={(e) => setScheduledTime(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="bg-[#f7f8f5] border border-[#dfe6e0] rounded-xl px-3 py-1.5 text-xs text-[#252b28] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b]"
               />
             </div>
           </div>
 
           {/* Priority Select */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#252b28] flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-[#b8893d]" />
               <span>Priority</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -213,14 +236,14 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
                   key={p}
                   type="button"
                   onClick={() => setPriority(p)}
-                  className={`py-2 rounded-xl text-xs font-semibold capitalize border transition-all ${
+                  className={`py-2 rounded-xl text-xs font-bold capitalize border transition-all ${
                     priority === p
                       ? p === 'high'
-                        ? 'bg-rose-500/20 border-rose-500 text-rose-400 shadow-md shadow-rose-500/20'
+                        ? 'bg-[#fbe9e4] border-[#e06d53] text-[#b84c39]'
                         : p === 'medium'
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-400 shadow-md shadow-amber-500/20'
-                        : 'bg-emerald-500/20 border-emerald-500 text-emerald-400 shadow-md shadow-emerald-500/20'
-                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                        ? 'bg-[#f8efdf] border-[#b8893d] text-[#8a6523]'
+                        : 'bg-[#e8f0eb] border-[#6c8c79] text-[#395747]'
+                      : 'border-[#dfe6e0] bg-[#f7f8f5] text-[#636e68] hover:border-[#c2d2ca]'
                   }`}
                 >
                   {p}
@@ -230,9 +253,9 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
           </div>
 
           {/* Category Select */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[#252b28] flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-[#4b6b5b]" />
               <span>Category</span>
             </label>
             <div className="flex flex-wrap gap-2">
@@ -241,10 +264,10 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
                   key={c.value}
                   type="button"
                   onClick={() => setCategory(c.value)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                     category === c.value
-                      ? `${c.color} ring-2 ring-indigo-500/30 font-semibold`
-                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                      ? c.activeClass
+                      : 'border-[#dfe6e0] bg-[#f7f8f5] text-[#636e68] hover:border-[#c2d2ca]'
                   }`}
                 >
                   {c.label}
@@ -254,20 +277,23 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
           </div>
 
           {/* Reminder Toggle */}
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-950/60 border border-slate-800">
-            <div className="flex items-center space-x-2">
-              <Bell className="w-4 h-4 text-indigo-400" />
-              <span className="text-xs font-medium text-slate-300">Push reminder alert</span>
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0]">
+            <div className="flex items-center gap-2.5">
+              <Bell className="w-4 h-4 text-[#4b6b5b]" />
+              <span className="text-xs font-semibold text-[#252b28]">Push reminder alert</span>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={reminder}
+              aria-label="Toggle push reminder alert"
               onClick={() => setReminder(!reminder)}
               className={`w-11 h-6 rounded-full transition-colors relative ${
-                reminder ? 'bg-indigo-600' : 'bg-slate-800'
+                reminder ? 'bg-[#4b6b5b]' : 'bg-[#cfd7d1]'
               }`}
             >
               <span
-                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
+                className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${
                   reminder ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
@@ -276,23 +302,26 @@ export const TaskConfirmModal: React.FC<TaskConfirmModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/80 flex items-center gap-3">
+        {saveError && <p className="text-xs text-[#b84c39] font-medium px-6 pb-2" role="alert">{saveError}</p>}
+        <div className="p-4 px-6 border-t border-[#e8ede8] bg-[#f7f8f5] flex items-center gap-3">
           <button
+            type="button"
             onClick={onCancel}
-            className="flex-1 py-3 rounded-2xl border border-slate-800 text-slate-300 hover:bg-slate-800/80 font-semibold text-xs transition-colors"
+            disabled={isSaving}
+            className="flex-1 py-3 rounded-xl border border-[#dfe6e0] bg-white text-[#252b28] hover:bg-[#f0f3f0] font-semibold text-xs transition-colors"
           >
             Discard
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={isSaving || !title.trim()}
-            className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5 transition-all active:scale-95"
+            className="flex-1 py-3 rounded-xl bg-[#4b6b5b] hover:bg-[#395747] disabled:opacity-50 text-white font-semibold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-95"
           >
             <Check className="w-4 h-4" />
-            <span>{isSaving ? 'Saving...' : 'Create Task'}</span>
+            <span>{isSaving ? 'Saving…' : 'Save task'}</span>
           </button>
         </div>
-        {saveError && <p className="form-error px-4 pb-3" role="alert">{saveError}</p>}
       </div>
     </div>
   );

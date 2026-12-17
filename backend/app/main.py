@@ -1,4 +1,6 @@
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from mangum import Mangum
@@ -67,8 +69,13 @@ async def unhandled_exception_handler(_request, exc: Exception):
 
 
 @app.middleware("http")
-async def add_security_headers(request, call_next):
+async def add_security_and_trace_headers(request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    started_at = time.perf_counter()
     response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - started_at) * 1000, 1)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
@@ -105,10 +112,12 @@ async def health_check():
         "status": "ok",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
+        "environment": settings.ENVIRONMENT,
+        "database_configured": bool(settings.DATABASE_URL.strip() or settings.PGPASSWORD),
         "gemini_configured": bool(settings.effective_gemini_key),
         "elevenlabs_configured": bool(settings.effective_elevenlabs_key),
         "groq_configured": bool(settings.GROQ_API_KEY),
-        "openai_configured": bool(settings.effective_openai_key)
+        "openai_configured": bool(settings.effective_openai_key),
     }
 
 

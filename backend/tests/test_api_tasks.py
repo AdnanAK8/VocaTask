@@ -231,6 +231,46 @@ class TestTasksApi(unittest.TestCase):
         res = self.client.get("/api/tasks?status=invalid_status")
         self.assertEqual(res.status_code, 422)
 
+    def test_task_validation_rejects_blank_title_and_bad_datetime(self):
+        self.assertEqual(self.client.post("/api/tasks", json={"title": "   "}).status_code, 422)
+        self.assertEqual(
+            self.client.post("/api/tasks", json={"title": "Valid", "scheduled_date": "10-06-2026"}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/tasks", json={"title": "Valid", "scheduled_time": "25:99"}).status_code,
+            422,
+        )
+
+    def test_filter_and_stats_endpoints(self):
+        self.client.post("/api/tasks", json={
+            "title": "Study Operating Systems",
+            "category": "study",
+            "priority": "high",
+            "scheduled_date": "2099-01-01",
+        })
+        self.client.post("/api/tasks", json={
+            "title": "Pay Internet Bill",
+            "category": "finance",
+            "priority": "medium",
+            "scheduled_date": "2020-01-01",
+        })
+
+        filtered = self.client.get("/api/tasks?category=study&priority=high&q=operating")
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.json()), 1)
+        self.assertEqual(filtered.json()[0]["title"], "Study Operating Systems")
+
+        stats_res = self.client.get("/api/tasks/stats")
+        self.assertEqual(stats_res.status_code, 200)
+        stats = stats_res.json()
+        self.assertEqual(stats["total"], 2)
+        self.assertEqual(stats["pending"], 2)
+        self.assertEqual(stats["overdue"], 1)
+        self.assertEqual(stats["high_priority"], 1)
+        self.assertIn("x-request-id", stats_res.headers)
+        self.assertIn("x-process-time-ms", stats_res.headers)
+
 
 class TestTasksApiWithoutDatabase(unittest.TestCase):
     def setUp(self):

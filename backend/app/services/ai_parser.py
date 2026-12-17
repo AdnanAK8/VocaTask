@@ -772,96 +772,107 @@ async def parse_voice_to_task(
         raw_groq = raw_openai
         raw_openai = ""
 
-    # 1. Try Google Gemini (gemini-3.5-flash / gemini-flash-lite-latest)
+    from starlette.concurrency import run_in_threadpool
+
+    # 1. Try Google Gemini
+    def _parse_with_gemini(gem_key: str, prompt_text: str) -> Optional[dict]:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=gem_key)
+        for g_model in ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash"]:
+            try:
+                response = client.models.generate_content(
+                    model=g_model,
+                    contents=f"{SYSTEM_PROMPT}\n\n{prompt_text}",
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.0,
+                    ),
+                )
+                if response and response.text:
+                    cleaned_text = response.text.strip()
+                    if cleaned_text.startswith("```json"):
+                        cleaned_text = cleaned_text[7:]
+                    if cleaned_text.startswith("```"):
+                        cleaned_text = cleaned_text[3:]
+                    if cleaned_text.endswith("```"):
+                        cleaned_text = cleaned_text[:-3]
+                    return json.loads(cleaned_text.strip())
+            except Exception as g_err:
+                logger.info(f"Gemini model {g_model} fallback: {g_err}")
+                continue
+        return None
+
     gemini_candidates = [k for k in [raw_gemini, settings.effective_gemini_key] if k and len(k) > 10 and not k.startswith("AIzaSyDXYy")]
+    prompt = f"{ref_info}\nUser Voice Transcript: \"{transcript}\""
     for gem_key in gemini_candidates:
         try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client(api_key=gem_key)
-            prompt = f"{ref_info}\nUser Voice Transcript: \"{transcript}\""
-            
-            for g_model in ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash"]:
-                try:
-                    response = client.models.generate_content(
-                        model=g_model,
-                        contents=f"{SYSTEM_PROMPT}\n\n{prompt}",
-                        config=types.GenerateContentConfig(
-                            response_mime_type="application/json",
-                            temperature=0.0
-                        )
-                    )
-                    if response and response.text:
-                        cleaned_text = response.text.strip()
-                        if cleaned_text.startswith("```json"):
-                            cleaned_text = cleaned_text[7:]
-                        if cleaned_text.startswith("```"):
-                            cleaned_text = cleaned_text[3:]
-                        if cleaned_text.endswith("```"):
-                            cleaned_text = cleaned_text[:-3]
-                        parsed = json.loads(cleaned_text.strip())
-                        parsed["original_transcript"] = transcript
-                        logger.info(f"Google Gemini parsed task successfully: {parsed.get('title')}")
-                        return ExtractedTask(**parsed)
-                except Exception as g_err:
-                    logger.info(f"Gemini model {g_model} fallback: {g_err}")
-                    continue
+            parsed = await run_in_threadpool(_parse_with_gemini, gem_key, prompt)
+            if parsed:
+                parsed["original_transcript"] = transcript
+                logger.info(f"Google Gemini parsed task successfully: {parsed.get('title')}")
+                return ExtractedTask(**parsed)
         except Exception as e:
             logger.warning(f"Google Gemini task parsing fallback: {e}")
 
-    # 2. Try Groq LLM (High speed ~1.2s inference)
+    # 2. Try Groq LLM (High speed inference)
+    def _parse_with_groq(g_key: str, prompt_text: str) -> Optional[dict]:
+        from groq import Groq
+        client = Groq(api_key=g_key, max_retries=1, timeout=6.0)
+        for groq_model in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]:
+            try:
+                completion = client.chat.completions.create(
+                    model=groq_model,
+                    messages=[
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": prompt_text},
+                    ],
+                    response_format={"type": "json_object"},
+                    temperature=0.0,
+                )
+                if completion and completion.choices:
+                    raw_json = completion.choices[0].message.content
+                    return json.loads(raw_json)
+            except Exception as groq_err:
+                logger.info(f"Groq model {groq_model} fallback: {groq_err}")
+                continue
+        return None
+
     groq_candidates = [k for k in [raw_groq, settings.effective_groq_key] if k and len(k) > 10]
     for g_key in groq_candidates:
         try:
-            from groq import Groq
-            client = Groq(api_key=g_key, max_retries=1, timeout=6.0)
-            prompt = f"{ref_info}\nUser Voice Transcript: \"{transcript}\""
-            
-            for groq_model in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]:
-                try:
-                    completion = client.chat.completions.create(
-                        model=groq_model,
-                        messages=[
-                            {"role": "system", "content": SYSTEM_PROMPT},
-                            {"role": "user", "content": prompt}
-                        ],
-                        response_format={"type": "json_object"},
-                        temperature=0.0
-                    )
-                    if completion and completion.choices:
-                        raw_json = completion.choices[0].message.content
-                        parsed = json.loads(raw_json)
-                        parsed["original_transcript"] = transcript
-                        logger.info(f"Groq parsed task successfully: {parsed.get('title')}")
-                        return ExtractedTask(**parsed)
-                except Exception as groq_err:
-                    logger.info(f"Groq model {groq_model} fallback: {groq_err}")
-                    continue
+            parsed = await run_in_threadpool(_parse_with_groq, g_key, prompt)
+            if parsed:
+                parsed["original_transcript"] = transcript
+                logger.info(f"Groq parsed task successfully: {parsed.get('title')}")
+                return ExtractedTask(**parsed)
         except Exception as e:
             logger.warning(f"Groq task parsing fallback: {e}")
 
     # 3. Try OpenAI LLM (gpt-4o-mini)
+    def _parse_with_openai(o_key: str, prompt_text: str) -> Optional[dict]:
+        from openai import OpenAI
+        client = OpenAI(api_key=o_key, max_retries=0, timeout=6.0)
+        completion = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt_text},
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.0,
+        )
+        raw_json = completion.choices[0].message.content
+        return json.loads(raw_json)
+
     openai_candidates = [k for k in [raw_openai, settings.effective_openai_key] if k and len(k) > 10]
     for o_key in openai_candidates:
         try:
-            from openai import OpenAI
-            client = OpenAI(api_key=o_key, max_retries=0, timeout=6.0)
-            prompt = f"{ref_info}\nUser Voice Transcript: \"{transcript}\""
-            
-            completion = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt}
-                ],
-                response_format={"type": "json_object"},
-                temperature=0.0
-            )
-            raw_json = completion.choices[0].message.content
-            parsed = json.loads(raw_json)
-            parsed["original_transcript"] = transcript
-            logger.info(f"OpenAI parsed task successfully: {parsed.get('title')}")
-            return ExtractedTask(**parsed)
+            parsed = await run_in_threadpool(_parse_with_openai, o_key, prompt)
+            if parsed:
+                parsed["original_transcript"] = transcript
+                logger.info(f"OpenAI parsed task successfully: {parsed.get('title')}")
+                return ExtractedTask(**parsed)
         except Exception as e:
             logger.warning(f"OpenAI task parsing fallback: {e}")
 

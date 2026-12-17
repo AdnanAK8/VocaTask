@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, Key, Check, ExternalLink, ShieldCheck, Sparkles,
-  Bell, Volume2, Server, User as UserIcon, LogOut
+  Bell, Volume2, Server, User as UserIcon, LogOut,
 } from 'lucide-react';
 import { api } from '../services/api';
 import {
@@ -47,6 +47,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleEnableNotifications = async () => {
@@ -91,56 +100,58 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 bg-[#252b28]/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Short, compact dialog box */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200">
-        
-        {/* Compact Header */}
-        <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70 shrink-0">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+      <div className="bg-white border border-[#dfe6e0] rounded-3xl w-full max-w-md overflow-hidden shadow-[0_24px_64px_rgba(37,43,40,0.2)] flex flex-col max-h-[85vh]">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-[#e8ede8] flex items-center justify-between bg-[#f7f8f5] shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#e9f0eb] border border-[#cad9cf] flex items-center justify-center text-[#4b6b5b]">
               <Key className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white leading-tight">Settings & API Keys</h3>
-              <p className="text-[11px] text-slate-400">Configure AI keys & preferences</p>
+              <h3 id="settings-modal-title" className="text-sm font-bold text-[#252b28] leading-tight">Settings</h3>
+              <p className="text-xs text-[#636e68]">AI providers, reminders & account</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            aria-label="Close settings"
+            className="p-2 rounded-full border border-[#dfe6e0] bg-white text-[#636e68] hover:text-[#252b28] hover:bg-[#f7f8f5] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Short Tabs Bar */}
-        <div className="px-4 py-2 bg-slate-950/40 border-b border-slate-800/80 shrink-0">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+        {/* Tabs Bar */}
+        <div className="px-4 py-2.5 bg-[#f7f8f5]/70 border-b border-[#e8ede8] shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#eef2ee] border border-[#dfe6e0] text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('keys')}
-              className={`flex-1 py-1 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 activeTab === 'keys'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white text-[#395747] shadow-sm'
+                  : 'text-[#636e68] hover:text-[#252b28]'
               }`}
             >
               <Key className="w-3.5 h-3.5" />
-              <span>API Keys</span>
+              <span>AI Keys</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className={`flex-1 py-1 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 activeTab === 'notifications'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white text-[#395747] shadow-sm'
+                  : 'text-[#636e68] hover:text-[#252b28]'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
@@ -149,10 +160,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('account')}
-              className={`flex-1 py-1 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 activeTab === 'account'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white text-[#395747] shadow-sm'
+                  : 'text-[#636e68] hover:text-[#252b28]'
               }`}
             >
               <UserIcon className="w-3.5 h-3.5" />
@@ -162,121 +173,108 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-4 overflow-y-auto space-y-3 flex-1 text-slate-200">
-          
-          {/* TAB 1: API KEYS (Blurred, non-editable, only 3 letters visible, shows "api keys changed" below if changed) */}
+        <div className="p-4 overflow-y-auto space-y-3 flex-1 text-[#252b28]">
           {activeTab === 'keys' && (
             <div className="space-y-3">
-              {/* Compact Backend AI Status */}
-              <div className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0] text-xs">
                 <div className="flex items-center gap-2">
                   {serverStatus?.backend_ai_configured ? (
-                    <Server className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <Server className="w-4 h-4 text-[#4b6b5b] shrink-0" />
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <Sparkles className="w-4 h-4 text-[#4b6b5b] shrink-0" />
                   )}
-                  <span className="font-medium text-slate-300">
+                  <span className="font-semibold text-[#252b28]">
                     {serverStatus?.backend_ai_configured
-                      ? `Backend Cloud AI: ${serverStatus.provider.toUpperCase()}`
-                      : 'Built-in Fast Multilingual AI Active'}
+                      ? `Backend AI: ${serverStatus.provider.toUpperCase()}`
+                      : 'Built-in multilingual parser active'}
                   </span>
                 </div>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                    serverStatus?.backend_ai_configured
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                  }`}
-                >
-                  {serverStatus?.backend_ai_configured ? 'Server Ready' : 'On-Device'}
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-[#e9f0eb] text-[#395747] border border-[#cad9cf]">
+                  {serverStatus?.backend_ai_configured ? 'Server ready' : 'Local'}
                 </span>
               </div>
 
-              <div className="text-[11px] text-slate-400 px-0.5">
-                API keys are configured in code (<code className="text-indigo-300 font-mono">.env</code>). Read-only for security.
-              </div>
+              <p className="text-xs text-[#636e68] px-0.5">
+                API keys are configured in server <code className="text-[#395747] font-mono font-semibold">.env</code> and stay read-only in the browser.
+              </p>
 
-              {/* Blurred & Non-editable API Keys */}
               <div className="space-y-2.5">
                 {keyItems.map((item) => (
                   <div
                     key={item.id}
-                    className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2"
+                    className="p-3 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0] space-y-2"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-slate-300">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#252b28]">
                           {item.name}
                         </span>
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            item.isChanged ? 'bg-emerald-400' : 'bg-slate-600'
+                          className={`w-2 h-2 rounded-full ${
+                            item.isChanged ? 'bg-[#4b6b5b]' : 'bg-[#cbd4cd]'
                           }`}
-                          title={item.isChanged ? 'Changed in code' : 'Not configured'}
+                          title={item.isChanged ? 'Configured' : 'Not configured'}
                         />
                       </div>
                       <a
                         href={item.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[10px] text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#4b6b5b] hover:text-[#395747] flex items-center gap-1"
                       >
                         <span>{item.urlLabel}</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
+                        <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
 
-                    {/* Blurred display showing only first 3 letters, non-editable */}
-                    <div className="w-full bg-slate-900/90 border border-slate-800/90 rounded-xl px-3 py-2 flex items-center select-none cursor-default">
-                      <span className="font-mono text-xs font-semibold text-slate-200">
+                    <div className="w-full bg-white border border-[#dfe6e0] rounded-xl px-3 py-2 flex items-center select-none cursor-default">
+                      <span className="font-mono text-xs font-semibold text-[#252b28]">
                         {item.prefix}
                       </span>
-                      <span className="font-mono text-xs text-slate-500 blur-[3.5px] select-none tracking-widest pl-1 overflow-hidden truncate">
+                      <span className="font-mono text-xs text-[#98a39c] blur-[3.5px] select-none tracking-widest pl-1 overflow-hidden truncate">
                         ••••••••••••••••••••••••••••••••
                       </span>
                     </div>
 
-                    {/* Status below it: if changed, show "api keys changed"; if not changed, leave as it is */}
                     {item.isChanged && (
-                      <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium pt-0.5 animate-in fade-in">
-                        <Check className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span>api keys changed</span>
+                      <div className="flex items-center gap-1 text-[11px] text-[#395747] font-semibold pt-0.5">
+                        <Check className="w-3.5 h-3.5 text-[#4b6b5b] shrink-0" />
+                        <span>Configured</span>
                       </div>
                     )}
                   </div>
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Keys are loaded securely from backend environment and protected.</span>
+              <div className="flex items-center gap-1.5 text-xs text-[#636e68] pt-1">
+                <ShieldCheck className="w-4 h-4 text-[#4b6b5b] shrink-0" />
+                <span>Keys are isolated in your backend environment.</span>
               </div>
             </div>
           )}
 
-          {/* TAB 2: REMINDERS & NOTIFICATIONS */}
           {activeTab === 'notifications' && (
-            <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+            <div className="p-4 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                  <Bell className="w-4 h-4 text-indigo-400" />
-                  <span>Push Reminders & Sounds</span>
+                <span className="text-xs font-bold text-[#252b28] flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-[#4b6b5b]" />
+                  <span>Push reminders & chime</span>
                 </span>
                 <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold border ${
                     notifPermission === 'granted'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      ? 'bg-[#e9f0eb] text-[#395747] border-[#cad9cf]'
                       : notifPermission === 'denied'
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                      ? 'bg-[#fbe9e4] text-[#b84c39] border-[#f2c4b8]'
+                      : 'bg-[#f8efdf] text-[#8a6523] border-[#e7d4af]'
                   }`}
                 >
-                  {notifPermission === 'granted' ? 'Enabled' : notifPermission === 'denied' ? 'Blocked' : 'Action Required'}
+                  {notifPermission === 'granted' ? 'Enabled' : notifPermission === 'denied' ? 'Blocked' : 'Needs permission'}
                 </span>
               </div>
 
-              <p className="text-xs text-slate-400">
-                Receive sound chimes and system notifications when tasks with reminders are due.
+              <p className="text-xs text-[#636e68] leading-relaxed">
+                Receive sound chimes and desktop notifications when tasks with reminders become due.
               </p>
 
               <div className="flex items-center gap-2 pt-1">
@@ -284,34 +282,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleEnableNotifications}
-                    className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all"
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-[#4b6b5b] hover:bg-[#395747] text-white text-xs font-semibold transition-colors"
                   >
-                    Enable Notifications
+                    Enable notifications
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => playReminderChime()}
-                  className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-2.5 px-3.5 rounded-xl bg-white border border-[#dfe6e0] hover:bg-[#e9f0eb] text-[#252b28] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Test Sound</span>
+                  <Volume2 className="w-3.5 h-3.5 text-[#4b6b5b]" />
+                  <span>Test chime</span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* TAB 3: ACCOUNT & LOGOUT */}
           {activeTab === 'account' && (
             <div className="space-y-3">
               {user ? (
-                <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+                <div className="p-4 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0] space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-bold text-white">{user.name}</p>
-                      <p className="text-[11px] text-slate-400">{user.email || user.phone || 'Authenticated'}</p>
+                      <p className="text-sm font-bold text-[#252b28]">{user.name}</p>
+                      <p className="text-xs text-[#636e68]">{user.email || user.phone || 'Authenticated'}</p>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 capitalize">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-[#e9f0eb] text-[#395747] border border-[#cad9cf] capitalize">
                       {user.provider}
                     </span>
                   </div>
@@ -323,34 +320,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClose();
                         onLogout();
                       }}
-                      className="w-full py-2 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                      className="w-full py-2.5 rounded-xl border border-[#f2c4b8] bg-white text-[#b84c39] hover:bg-[#fbe9e4] font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
+                      <span>Sign out</span>
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-center text-xs text-slate-400">
+                <div className="p-4 rounded-2xl bg-[#f7f8f5] border border-[#dfe6e0] text-center text-xs text-[#636e68]">
                   No active session.
                 </div>
               )}
             </div>
           )}
-
         </div>
 
-        {/* Compact Footer */}
-        <div className="p-3 px-5 border-t border-slate-800 bg-slate-950/80 flex items-center justify-end shrink-0">
+        {/* Footer */}
+        <div className="p-3.5 px-5 border-t border-[#e8ede8] bg-[#f7f8f5] flex items-center justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-colors"
+            className="px-5 py-2 rounded-xl border border-[#dfe6e0] bg-white hover:bg-[#e9f0eb] text-[#252b28] font-semibold text-xs transition-colors"
           >
-            Close
+            Done
           </button>
         </div>
-
       </div>
     </div>
   );

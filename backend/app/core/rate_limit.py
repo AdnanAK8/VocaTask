@@ -20,8 +20,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.voice_requests_per_minute = voice_requests_per_minute
         self.audio_requests_per_minute = audio_requests_per_minute
         self.window_seconds = window_seconds
+        self.max_tracked_keys = 10000
         self.requests: dict[tuple[str, str], deque[float]] = {}
         self.request_count = 0
+
+    def _prune(self, now: float) -> None:
+        expired_keys = [
+            request_key
+            for request_key, values in self.requests.items()
+            if not values or now - values[-1] >= self.window_seconds
+        ]
+        for request_key in expired_keys:
+            del self.requests[request_key]
+        if len(self.requests) > self.max_tracked_keys:
+            overflow = len(self.requests) - self.max_tracked_keys
+            for oldest_key in list(self.requests.keys())[:overflow]:
+                del self.requests[oldest_key]
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
@@ -59,13 +73,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         timestamps.append(now)
         self.request_count += 1
-        if self.request_count % 256 == 0:
-            expired_keys = [
-                request_key
-                for request_key, values in self.requests.items()
-                if not values or now - values[-1] >= self.window_seconds
-            ]
-            for request_key in expired_keys:
-                del self.requests[request_key]
+        if self.request_count % 256 == 0 or len(self.requests) > self.max_tracked_keys:
+            self._prune(now)
 
         return await call_next(request)

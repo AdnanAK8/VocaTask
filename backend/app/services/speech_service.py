@@ -106,95 +106,105 @@ async def transcribe_audio_file(
             logger.warning(f"ElevenLabs STT error: {e}")
             provider_errors.append(f"ElevenLabs: {e}")
 
+    from starlette.concurrency import run_in_threadpool
+
     # 2. Try Gemini Multimodal Cloud Audio (Fast and reliable multilingual transcription)
+    def _transcribe_with_gemini(gem_key: str) -> Optional[str]:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=gem_key)
+        prompt = (
+            "You are an expert multilingual audio speech-to-text engine. "
+            "Accurately transcribe every word spoken in this audio recording into text in its original spoken language "
+            "(English, Hindi, Punjabi, Hinglish, Spanish, etc.). "
+            "Preserve spoken dates, times, task names, numbers, and proper nouns. "
+            "Output ONLY the verbatim transcript text with no markdown formatting, explanations, or quotes."
+        )
+        for g_model in ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.5-transcribe"]:
+            try:
+                response = client.models.generate_content(
+                    model=g_model,
+                    contents=[
+                        types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
+                        prompt,
+                    ],
+                )
+                if response and response.text:
+                    text = response.text.strip()
+                    if text and text != "00:00":
+                        logger.info(f"Successfully transcribed audio using Google Gemini ({g_model}).")
+                        return text
+            except Exception as e_m:
+                logger.info(f"Gemini {g_model} audio transcribe attempt: {e_m}")
+                continue
+        return None
+
     gemini_candidates = [raw_gemini, settings.effective_gemini_key]
     for gem_key in gemini_candidates:
         if gem_key and len(gem_key) > 10 and not gem_key.startswith("AIzaSyDXYy"):
             try:
-                from google import genai
-                from google.genai import types
-                client = genai.Client(api_key=gem_key)
-
-                prompt = (
-                    "You are an expert multilingual audio speech-to-text engine. "
-                    "Accurately transcribe every word spoken in this audio recording into text in its original spoken language "
-                    "(English, Hindi, Punjabi, Hinglish, Spanish, etc.). "
-                    "Preserve spoken dates, times, task names, numbers, and proper nouns. "
-                    "Output ONLY the verbatim transcript text with no markdown formatting, explanations, or quotes."
-                )
-
-                # Prioritize active, operational Gemini models
-                for g_model in ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.5-transcribe"]:
-                    try:
-                        response = client.models.generate_content(
-                            model=g_model,
-                            contents=[
-                                types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
-                                prompt
-                            ]
-                        )
-                        if response and response.text:
-                            text = response.text.strip()
-                            # Filter empty audio responses like timecode 00:00
-                            if text and text != "00:00":
-                                logger.info(f"Successfully transcribed audio using Google Gemini ({g_model}).")
-                                return text
-                    except Exception as e_m:
-                        logger.info(f"Gemini {g_model} audio transcribe attempt: {e_m}")
-                        continue
+                text = await run_in_threadpool(_transcribe_with_gemini, gem_key)
+                if text:
+                    return text
             except Exception as e:
                 logger.warning(f"Google Gemini audio transcription failed: {e}")
                 provider_errors.append(f"Gemini: {e}")
 
     # 3. Try Groq Whisper Cloud STT
+    def _transcribe_with_groq(g_key: str) -> Optional[str]:
+        from groq import Groq
+        client = Groq(api_key=g_key, max_retries=1, timeout=8.0)
+        audio_file = (filename or "audio.webm", file_bytes)
+        kwargs = {
+            "file": audio_file,
+            "model": "whisper-large-v3-turbo",
+            "response_format": "json",
+            "temperature": 0.0,
+        }
+        if language and language not in ("auto", "hinglish"):
+            kwargs["language"] = language.split("-")[0]
+        transcription = client.audio.transcriptions.create(**kwargs)
+        text = getattr(transcription, "text", str(transcription)).strip()
+        if text:
+            logger.info("Successfully transcribed audio using Groq Whisper Cloud STT.")
+            return text
+        return None
+
     groq_candidates = [raw_groq, settings.effective_groq_key]
     for g_key in groq_candidates:
         if g_key and len(g_key) > 10:
             try:
-                from groq import Groq
-                client = Groq(api_key=g_key, max_retries=1, timeout=8.0)
-                audio_file = (filename or "audio.webm", file_bytes)
-
-                kwargs = {
-                    "file": audio_file,
-                    "model": "whisper-large-v3-turbo",
-                    "response_format": "json",
-                    "temperature": 0.0,
-                }
-                if language and language not in ("auto", "hinglish"):
-                    clean_lang = language.split("-")[0]
-                    kwargs["language"] = clean_lang
-
-                transcription = client.audio.transcriptions.create(**kwargs)
-                text = getattr(transcription, "text", str(transcription)).strip()
+                text = await run_in_threadpool(_transcribe_with_groq, g_key)
                 if text:
-                    logger.info("Successfully transcribed audio using Groq Whisper Cloud STT.")
                     return text
             except Exception as e:
                 logger.warning(f"Groq Whisper transcription failed: {e}")
                 provider_errors.append(f"Groq: {e}")
 
     # 4. Try OpenAI Whisper Cloud STT
+    def _transcribe_with_openai(o_key: str) -> Optional[str]:
+        from openai import OpenAI
+        client = OpenAI(api_key=o_key, max_retries=0, timeout=6.0)
+        audio_file = (filename or "audio.webm", file_bytes)
+        kwargs = {
+            "file": audio_file,
+            "model": "whisper-1",
+        }
+        if language and language not in ("auto", "hinglish"):
+            kwargs["language"] = language.split("-")[0]
+        transcription = client.audio.transcriptions.create(**kwargs)
+        text = getattr(transcription, "text", str(transcription)).strip()
+        if text:
+            logger.info("Successfully transcribed audio using OpenAI Whisper Cloud STT.")
+            return text
+        return None
+
     openai_candidates = [raw_openai, settings.effective_openai_key]
     for o_key in openai_candidates:
         if o_key and len(o_key) > 10:
             try:
-                from openai import OpenAI
-                client = OpenAI(api_key=o_key, max_retries=0, timeout=6.0)
-                audio_file = (filename or "audio.webm", file_bytes)
-
-                kwargs = {
-                    "file": audio_file,
-                    "model": "whisper-1",
-                }
-                if language and language not in ("auto", "hinglish"):
-                    clean_lang = language.split("-")[0]
-                    kwargs["language"] = clean_lang
-
-                transcription = client.audio.transcriptions.create(**kwargs)
-                text = getattr(transcription, "text", str(transcription)).strip()
+                text = await run_in_threadpool(_transcribe_with_openai, o_key)
                 if text:
-                    logger.info("Successfully transcribed audio using OpenAI Whisper Cloud STT.")
                     return text
             except Exception as e:
                 logger.warning(f"OpenAI Whisper transcription failed: {e}")

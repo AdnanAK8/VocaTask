@@ -83,6 +83,18 @@ const AppContent = ({
     });
   }, []);
 
+  useEffect(() => {
+    if (!isVoiceOpen && !isTaskFormOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (isVoiceOpen) setIsVoiceOpen(false);
+        if (isTaskFormOpen && !isSaving) setIsTaskFormOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVoiceOpen, isTaskFormOpen, isSaving]);
+
   // Check auth session on startup
   useEffect(() => {
     let active = true;
@@ -202,31 +214,23 @@ const AppContent = ({
 
   return (
     <div className="app-shell">
-      {/* Floating FrontFix chatbot launcher */}
-      {!isFrontFixOpen && isAssistantPromptVisible && (
+      {/* Proactive FrontFix invitation only surfaces automatically when an error is detected */}
+      {!isFrontFixOpen && isAssistantPromptVisible && errorCount > 0 && (
         <div className="frontfix-assistant-popover" role="region" aria-label="FrontFix AI invitation">
           <button
             className="frontfix-assistant-message"
             onClick={openFrontFix}
-            aria-label={
-              errorCount > 0
-                ? `Chat with FrontFix about ${errorCount} detected issue${errorCount === 1 ? '' : 's'}`
-                : 'Chat with FrontFix about a problem'
-            }
+            aria-label={`Chat with FrontFix about ${errorCount} detected issue${errorCount === 1 ? '' : 's'}`}
           >
             <span className="frontfix-assistant-avatar" aria-hidden="true">👩‍💻</span>
             <span className="frontfix-assistant-copy">
               <span className="frontfix-assistant-title">
-                {errorCount > 0
-                  ? `I spotted ${errorCount} issue${errorCount === 1 ? '' : 's'}`
-                  : 'Hey! Need a hand?'}
+                I spotted {errorCount} issue{errorCount === 1 ? '' : 's'}
               </span>
               <span className="frontfix-assistant-text">
-                {errorCount > 0
-                  ? 'Tell me what you’re seeing and I’ll help you fix it.'
-                  : 'Seeing errors or something not working? Chat with me and we’ll figure it out.'}
+                Tell me what you’re seeing and I’ll help you fix it.
               </span>
-              <span className="frontfix-assistant-cta">Chat with me <ChevronRight size={14} /></span>
+              <span className="frontfix-assistant-cta">Diagnose now <ChevronRight size={14} /></span>
             </span>
           </button>
           <button
@@ -363,7 +367,7 @@ const AppContent = ({
 
       {isVoiceOpen && (
         <div className="modal-overlay voice-overlay" onMouseDown={() => setIsVoiceOpen(false)}>
-          <section className="voice-dialog" onMouseDown={(event) => event.stopPropagation()} aria-label="Create a task by voice">
+          <section className="voice-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} aria-label="Create a task by voice">
             <button className="modal-close voice-close" onClick={() => setIsVoiceOpen(false)} aria-label="Close voice recorder"><X size={18} /></button>
             <VoiceRecorder onTaskExtracted={handleTaskExtracted} onOpenSettings={() => setIsSettingsOpen(true)} />
           </section>
@@ -372,7 +376,7 @@ const AppContent = ({
 
       {isTaskFormOpen && (
         <div className="modal-overlay" onMouseDown={() => setIsTaskFormOpen(false)}>
-          <section className="task-modal" onMouseDown={(event) => event.stopPropagation()} aria-labelledby="task-form-title">
+          <section className="task-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} aria-labelledby="task-form-title">
             <div className="modal-header">
               <div>
                 <p className="eyebrow">{editingTask ? 'Edit task' : 'New task'}</p>

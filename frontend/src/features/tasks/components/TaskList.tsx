@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { Search, CalendarDays, AlertTriangle, ArrowUpDown, X, CheckCircle2 } from 'lucide-react';
+import { Search, CalendarDays, AlertTriangle, ArrowUpDown, X, CheckCircle2, Mic, Plus } from 'lucide-react';
 import type { Task } from '../types/task';
 import { TaskCard } from './TaskCard';
+import { formatLocalDate, isTaskOverdue } from '../utils/dateUtils';
 
 export type TaskTabType = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
 export type SortOption = 'due' | 'priority' | 'created' | 'alpha';
@@ -17,26 +18,6 @@ interface TaskListProps {
   onOpenManualAdd?: () => void;
 }
 
-function getTodayDateString(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-function checkTaskIsOverdue(task: Task, todayStr: string): boolean {
-  if (task.status === 'completed' || !task.scheduled_date) return false;
-  if (task.scheduled_date < todayStr) return true;
-  if (task.scheduled_date === todayStr && task.scheduled_time) {
-    const [h, m] = task.scheduled_time.split(':').map(Number);
-    if (!Number.isNaN(h) && !Number.isNaN(m)) {
-      const now = new Date();
-      const taskMinutes = h * 60 + m;
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
-      return taskMinutes < currentMinutes;
-    }
-  }
-  return false;
-}
-
 export const TaskList: React.FC<TaskListProps> = ({
   tasks,
   onToggle,
@@ -50,7 +31,7 @@ export const TaskList: React.FC<TaskListProps> = ({
   const [activeTab, setActiveTab] = useState<TaskTabType>('today');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('due');
-  const [todayStr] = useState(() => getTodayDateString());
+  const todayStr = formatLocalDate();
 
   // Counts for each category
   const counts = useMemo(() => {
@@ -63,7 +44,7 @@ export const TaskList: React.FC<TaskListProps> = ({
       if (t.status === 'completed') {
         completed++;
       } else {
-        if (checkTaskIsOverdue(t, todayStr)) {
+        if (isTaskOverdue(t, todayStr)) {
           overdue++;
         }
         if (!t.scheduled_date || t.scheduled_date === todayStr) {
@@ -88,7 +69,6 @@ export const TaskList: React.FC<TaskListProps> = ({
     const query = searchQuery.trim().toLowerCase();
 
     return tasks.filter((task) => {
-      // Search matching across title, description, category, and transcript
       if (query) {
         const titleMatch = task.title.toLowerCase().includes(query);
         const descMatch = task.description?.toLowerCase().includes(query) ?? false;
@@ -99,12 +79,11 @@ export const TaskList: React.FC<TaskListProps> = ({
         }
       }
 
-      // Tab matching
       if (activeTab === 'completed') {
         return task.status === 'completed';
       }
       if (activeTab === 'overdue') {
-        return checkTaskIsOverdue(task, todayStr);
+        return isTaskOverdue(task, todayStr);
       }
       if (activeTab === 'today') {
         return task.status === 'pending' && (!task.scheduled_date || task.scheduled_date === todayStr);
@@ -113,7 +92,7 @@ export const TaskList: React.FC<TaskListProps> = ({
         return task.status === 'pending' && Boolean(task.scheduled_date && task.scheduled_date > todayStr);
       }
 
-      return true; // 'all' tab
+      return true;
     });
   }, [tasks, activeTab, searchQuery, todayStr]);
 
@@ -201,38 +180,38 @@ export const TaskList: React.FC<TaskListProps> = ({
     <div className="w-full space-y-4">
       {/* Overview & Progress Bar */}
       {totalCount > 0 && (
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-2.5">
+        <div className="p-4 rounded-2xl bg-white border border-[#dfe6e0] shadow-[0_2px_8px_rgba(37,43,40,0.04)] space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-600 font-semibold flex items-center gap-1.5">
+            <span className="text-[#252b28] font-semibold flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-[#4b6b5b]" />
-              Task Completion Progress
+              Daily progress
             </span>
-            <span className="text-[#4b6b5b] font-bold">
+            <span className="text-[#395747] font-bold tabular-nums">
               {completedCount} of {totalCount} done ({progressPercent}%)
             </span>
           </div>
-          <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[#eef2ee] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#4b6b5b] to-[#6c8c79] transition-all duration-500 rounded-full"
+              className="h-full bg-[#4b6b5b] transition-all duration-500 rounded-full"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
       )}
 
-      {/* Overdue Alert Banner (shown when overdue tasks exist and not currently in overdue tab) */}
+      {/* Overdue Alert Banner */}
       {counts.overdue > 0 && activeTab !== 'overdue' && (
-        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3 text-xs text-rose-800 animate-in fade-in">
+        <div className="p-3.5 rounded-2xl bg-[#fbe9e4] border border-[#f2c4b8] flex items-center justify-between gap-3 text-xs text-[#7c301f]">
           <div className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-[#e06d53] flex-shrink-0" />
             <span>
-              You have <strong>{counts.overdue}</strong> overdue task{counts.overdue > 1 ? 's' : ''} needing attention!
+              <strong>{counts.overdue}</strong> overdue task{counts.overdue > 1 ? 's' : ''} past due
             </span>
           </div>
           <button
             type="button"
             onClick={() => setActiveTab('overdue')}
-            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] whitespace-nowrap transition-colors"
+            className="px-3 py-1.5 rounded-xl bg-[#e06d53] hover:bg-[#cf5c43] text-white font-semibold text-xs whitespace-nowrap transition-colors"
           >
             Review ({counts.overdue})
           </button>
@@ -241,22 +220,21 @@ export const TaskList: React.FC<TaskListProps> = ({
 
       {/* Search & Sort Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        {/* Search Input */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#7d8882] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tasks, categories, or speech transcripts..."
+            placeholder="Search tasks, categories, or transcripts…"
             aria-label="Search tasks"
-            className="w-full bg-white border border-slate-200/90 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4b6b5b] focus:border-transparent transition-all shadow-sm"
+            className="w-full bg-white border border-[#dfe6e0] rounded-xl pl-9 pr-8 py-2.5 text-xs text-[#252b28] placeholder-[#8c9690] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b] focus:border-transparent transition-all shadow-sm"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7d8882] hover:text-[#252b28] p-0.5 rounded-full"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -264,28 +242,27 @@ export const TaskList: React.FC<TaskListProps> = ({
           )}
         </div>
 
-        {/* Sort Selector */}
         <div className="flex items-center gap-1.5 self-end sm:self-auto">
-          <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+          <ArrowUpDown className="w-3.5 h-3.5 text-[#7d8882]" />
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort tasks by"
-            className="bg-white border border-slate-200/90 rounded-xl px-2.5 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#4b6b5b] shadow-sm font-medium cursor-pointer"
+            className="bg-white border border-[#dfe6e0] rounded-xl px-3 py-2.5 text-xs text-[#252b28] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b] shadow-sm font-medium cursor-pointer"
           >
-            <option value="due">Sort: Due Date</option>
+            <option value="due">Sort: Due date</option>
             <option value="priority">Sort: Priority</option>
-            <option value="created">Sort: Recently Added</option>
-            <option value="alpha">Sort: Alphabetical (A-Z)</option>
+            <option value="created">Sort: Recently added</option>
+            <option value="alpha">Sort: A–Z</option>
           </select>
         </div>
       </div>
 
       {/* Tabs */}
       <div
-        className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70 overflow-x-auto scrollbar-none"
+        className="flex items-center gap-1 p-1 rounded-xl bg-[#eef2ee] border border-[#dfe6e0] overflow-x-auto scrollbar-none"
         role="tablist"
-        aria-label="Task categories"
+        aria-label="Task views"
       >
         {(
           [
@@ -302,20 +279,20 @@ export const TaskList: React.FC<TaskListProps> = ({
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 min-w-[70px] py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+            className={`flex-1 min-w-[70px] py-1.5 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
               activeTab === tab.id
-                ? 'bg-white text-slate-900 shadow-sm border border-slate-200/60'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                ? 'bg-white text-[#252b28] shadow-sm border border-[#dfe6e0]/70'
+                : 'text-[#636e68] hover:text-[#252b28] hover:bg-white/50'
             }`}
           >
             <span>{tab.label}</span>
             <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold tabular-nums ${
+              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                 tab.isAlert
-                  ? 'bg-rose-100 text-rose-700'
+                  ? 'bg-[#fbe9e4] text-[#b84c39]'
                   : activeTab === tab.id
-                  ? 'bg-[#e9f0eb] text-[#4b6b5b]'
-                  : 'bg-slate-200/80 text-slate-600'
+                  ? 'bg-[#e9f0eb] text-[#395747]'
+                  : 'bg-[#dfe6e0] text-[#556059]'
               }`}
             >
               {tab.count}
@@ -339,14 +316,13 @@ export const TaskList: React.FC<TaskListProps> = ({
             />
           ))
         ) : (
-          /* Empty State */
-          <div className="p-8 text-center rounded-2xl bg-white border border-dashed border-slate-200 space-y-3 shadow-sm">
+          <div className="p-8 text-center rounded-2xl bg-white border border-dashed border-[#cfd8d1] space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-[#e9f0eb] flex items-center justify-center mx-auto text-[#4b6b5b]">
               <CalendarDays className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-800">{emptyInfo.title}</h4>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              <h4 className="text-sm font-bold text-[#252b28]">{emptyInfo.title}</h4>
+              <p className="text-xs text-[#636e68] max-w-sm mx-auto leading-relaxed">
                 {emptyInfo.desc}
               </p>
             </div>
@@ -356,18 +332,18 @@ export const TaskList: React.FC<TaskListProps> = ({
                   <button
                     type="button"
                     onClick={onOpenVoice}
-                    className="px-3.5 py-2 rounded-xl bg-[#4b6b5b] hover:bg-[#395747] text-white text-xs font-semibold shadow-sm transition-colors"
+                    className="px-4 py-2 rounded-xl bg-[#4b6b5b] hover:bg-[#395747] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
                   >
-                    🎙️ Speak a Task
+                    <Mic className="w-3.5 h-3.5" /> Speak a task
                   </button>
                 )}
                 {onOpenManualAdd && (
                   <button
                     type="button"
                     onClick={onOpenManualAdd}
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
+                    className="px-4 py-2 rounded-xl bg-[#f7f8f5] border border-[#dfe6e0] hover:bg-[#e9f0eb] text-[#252b28] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
-                    + Add Manually
+                    <Plus className="w-3.5 h-3.5" /> Add manually
                   </button>
                 )}
               </div>

@@ -109,6 +109,9 @@ def create_task(data: TaskCreate, user_id: str) -> Task:
 def get_tasks(
     status: Optional[str] = None,
     user_id: Optional[str] = None,
+    category: Optional[str] = None,
+    priority: Optional[str] = None,
+    search: Optional[str] = None,
 ) -> List[Task]:
     query = "SELECT * FROM tasks"
     conditions = []
@@ -119,6 +122,19 @@ def get_tasks(
     if user_id:
         conditions.append("user_id = %s")
         params.append(user_id)
+    if category:
+        conditions.append("category = %s")
+        params.append(category)
+    if priority:
+        conditions.append("priority = %s")
+        params.append(priority)
+    if search and search.strip():
+        like_term = f"%{search.strip().lower()}%"
+        conditions.append(
+            "(LOWER(title) LIKE %s OR LOWER(COALESCE(description, '')) LIKE %s "
+            "OR LOWER(COALESCE(original_transcript, '')) LIKE %s)"
+        )
+        params.extend([like_term, like_term, like_term])
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY status ASC, scheduled_date ASC, scheduled_time ASC"
@@ -127,6 +143,34 @@ def get_tasks(
             cursor.execute(query, params)
             rows = cursor.fetchall()
     return [_row_to_task(row) for row in rows]
+
+
+def get_task_stats(user_id: str, today_iso: Optional[str] = None) -> dict:
+    """Return aggregated task counts for a user in a single query pass."""
+    effective_today = today_iso or datetime.now().strftime("%Y-%m-%d")
+    tasks = get_tasks(user_id=user_id)
+    total = len(tasks)
+    completed = sum(1 for t in tasks if t.status == "completed")
+    pending = total - completed
+    due_today = sum(
+        1 for t in tasks
+        if t.status == "pending" and (not t.scheduled_date or t.scheduled_date == effective_today)
+    )
+    overdue = sum(
+        1 for t in tasks
+        if t.status == "pending" and t.scheduled_date and t.scheduled_date < effective_today
+    )
+    high_priority = sum(
+        1 for t in tasks if t.status == "pending" and t.priority == "high"
+    )
+    return {
+        "total": total,
+        "pending": pending,
+        "completed": completed,
+        "overdue": overdue,
+        "due_today": due_today,
+        "high_priority": high_priority,
+    }
 
 
 def get_task(

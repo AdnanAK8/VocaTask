@@ -1,14 +1,15 @@
-import os
 import logging
-from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query, Header, status
+from typing import Annotated, List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, status
+from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.core.database import DatabaseUnavailableError
-from app.schemas.task import Task, TaskCreate, TaskUpdate
+from app.schemas.task import Task, TaskCreate, TaskStats, TaskUpdate
 from app.services import task_store, auth_store
 
 logger = logging.getLogger("tasks_api")
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
+
 
 def extract_user_id(authorization: Optional[str] = Header(None)) -> str:
     """
@@ -52,75 +53,94 @@ def extract_user_id(authorization: Optional[str] = Header(None)) -> str:
         detail="Invalid or expired authentication session."
     )
 
+
+CurrentUserId = Annotated[str, Depends(extract_user_id)]
+
+
 @router.get("", response_model=List[Task])
-def list_tasks(
-    status: Optional[str] = Query(None, pattern="^(pending|completed)$"),
-    authorization: Optional[str] = Header(None),
+async def list_tasks(
+    user_id: CurrentUserId,
+    status_filter: Optional[str] = Query(None, alias="status", pattern="^(pending|completed)$"),
+    category: Optional[str] = Query(None, pattern="^(work|study|personal|health|finance|general)$"),
+    priority: Optional[str] = Query(None, pattern="^(low|medium|high)$"),
+    q: Optional[str] = Query(None, max_length=120, description="Search title, description, or transcript"),
 ):
-    """Get all tasks belonging strictly to the authenticated user."""
-    user_id = extract_user_id(authorization)
-    return task_store.get_tasks(status=status, user_id=user_id)
+    """Get tasks belonging strictly to the authenticated user with optional filtering."""
+    return await run_in_threadpool(
+        task_store.get_tasks,
+        status=status_filter,
+        user_id=user_id,
+        category=category,
+        priority=priority,
+        search=q,
+    )
+
+
+@router.get("/stats", response_model=TaskStats)
+async def get_task_summary(user_id: CurrentUserId):
+    """Return task count summary for the authenticated user."""
+    return await run_in_threadpool(task_store.get_task_stats, user_id=user_id)
+
 
 @router.post("", response_model=Task, status_code=status.HTTP_201_CREATED)
-def create_task(
+async def create_task(
     task_in: TaskCreate,
-    authorization: Optional[str] = Header(None),
+    user_id: CurrentUserId,
 ):
     """Save a confirmed task owned by the authenticated user."""
     try:
-        user_id = extract_user_id(authorization)
-        return task_store.create_task(task_in, user_id=user_id)
+        return await run_in_threadpool(task_store.create_task, task_in, user_id=user_id)
     except (DatabaseUnavailableError, HTTPException):
         raise
     except Exception as e:
         logger.error("Error creating task (%s)", type(e).__name__)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create task.")
 
+
 @router.get("/{task_id}", response_model=Task)
-def get_single_task(
+async def get_single_task(
     task_id: str,
-    authorization: Optional[str] = Header(None),
+    user_id: CurrentUserId,
 ):
     """Retrieve details of a single task owned by the authenticated user."""
-    user_id = extract_user_id(authorization)
-    task = task_store.get_task(task_id, user_id=user_id)
+    task = await run_in_threadpool(task_store.get_task, task_id, user_id=user_id)
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
     return task
+
 
 @router.patch("/{task_id}", response_model=Task)
-def update_task_details(
+async def update_task_details(
     task_id: str,
     updates: TaskUpdate,
-    authorization: Optional[str] = Header(None),
+    user_id: CurrentUserId,
 ):
     """Update task details for a task owned by the authenticated user."""
-    user_id = extract_user_id(authorization)
-    task = task_store.update_task(task_id, updates, user_id=user_id)
+    task = await run_in_threadpool(task_store.update_task, task_id, updates, user_id=user_id)
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
     return task
+
 
 @router.patch("/{task_id}/toggle", response_model=Task)
-def toggle_task_status(
+async def toggle_task_status(
     task_id: str,
-    authorization: Optional[str] = Header(None),
+    user_id: CurrentUserId,
 ):
     """Toggle task status between pending and completed for the authenticated user."""
-    user_id = extract_user_id(authorization)
-    task = task_store.toggle_task_status(task_id, user_id=user_id)
+    task = await run_in_threadpool(task_store.toggle_task_status, task_id, user_id=user_id)
     if not task:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
     return task
 
+
 @router.delete("/{task_id}")
-def delete_task(
+async def delete_task(
     task_id: str,
-    authorization: Optional[str] = Header(None),
+    user_id: CurrentUserId,
 ):
     """Delete a task owned by the authenticated user."""
-    user_id = extract_user_id(authorization)
-    success = task_store.delete_task(task_id, user_id=user_id)
+    success = await run_in_threadpool(task_store.delete_task, task_id, user_id=user_id)
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")
     return {"message": "Task successfully deleted", "id": task_id}

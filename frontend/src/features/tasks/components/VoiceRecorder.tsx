@@ -443,31 +443,36 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onTaskExtracted, o
   return (
     <div className="w-full max-w-md mx-auto">
       {/* Voice Card Container */}
-      <div className="relative rounded-3xl bg-gradient-to-b from-slate-900/95 to-slate-950/95 border border-slate-800/80 p-6 sm:p-8 text-center shadow-2xl backdrop-blur-xl">
-        
-        {/* Ambient Glow */}
-        <div className={`absolute -inset-0.5 rounded-3xl bg-gradient-to-r ${isRecording ? 'from-rose-500 to-indigo-500 opacity-40 blur-xl' : 'from-indigo-500/20 to-purple-500/20 opacity-30 blur-lg'} -z-10 transition-all duration-500`} />
-
+      <div className="relative rounded-3xl bg-white border border-[#dfe6e0] p-6 sm:p-7 text-center shadow-[0_24px_60px_rgba(37,43,40,0.16)]">
         {/* Top Bar: Status & Spoken Language Selector */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mb-4 sm:pr-10">
-          <div className="flex items-center space-x-1.5">
-            <Sparkles className="w-4 h-4 text-indigo-400" />
-            <span className="text-xs font-semibold tracking-wider uppercase text-indigo-300">
-              {isRecording ? 'Listening & Measuring Mic...' : isProcessing ? 'AI Transcribing Task...' : 'Voice AI Task Creator'}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mb-5 sm:pr-10">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isRecording
+                  ? 'bg-[#e06d53] animate-ping'
+                  : isProcessing
+                  ? 'bg-[#b8893d] animate-pulse'
+                  : 'bg-[#4b6b5b]'
+              }`}
+            />
+            <span className="text-xs font-bold tracking-wide text-[#395747]">
+              {isRecording ? 'Listening…' : isProcessing ? 'Organizing task…' : 'Voice capture'}
             </span>
           </div>
 
           {/* Language Selector Dropdown */}
-          <div className="flex items-center space-x-1 bg-slate-950/70 border border-slate-800 rounded-xl px-1.5 py-1">
-            <Globe className="w-3 h-3 text-indigo-400 flex-shrink-0" />
+          <div className="flex items-center gap-1.5 bg-[#f7f8f5] border border-[#dfe6e0] rounded-xl px-2.5 py-1.5">
+            <Globe className="w-3.5 h-3.5 text-[#4b6b5b] flex-shrink-0" />
             <select
               value={selectedLang}
               onChange={(e) => handleLangChange(e.target.value)}
               disabled={isRecording || isProcessing}
-              className="w-[88px] truncate bg-transparent text-[11px] text-slate-300 focus:outline-none cursor-pointer"
+              aria-label="Spoken language"
+              className="w-[104px] truncate bg-transparent text-xs font-medium text-[#252b28] focus:outline-none cursor-pointer"
             >
               {languages.map((l) => (
-                <option key={l.code} value={l.code} className="bg-slate-900 text-slate-200">
+                <option key={l.code} value={l.code} className="bg-white text-[#252b28]">
                   {l.label}
                 </option>
               ))}
@@ -476,58 +481,60 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onTaskExtracted, o
         </div>
 
         {/* Live Speech Feedback or Rotating Prompt Hint */}
-        <div className="min-h-12 flex items-center justify-center px-4 mb-4">
+        <div className="min-h-14 flex items-center justify-center px-2 mb-5">
           {isRecording && liveTranscript ? (
-            <div className="w-full flex items-center gap-2 p-2.5 rounded-2xl bg-indigo-950/50 border border-indigo-500/40 text-xs text-indigo-200 animate-in fade-in">
-              <Volume2 className="w-4 h-4 text-indigo-400 flex-shrink-0 animate-pulse" />
-              <p className="line-clamp-2 text-left font-medium">"{liveTranscript}"</p>
+            <div className="w-full flex items-start gap-2.5 p-3 rounded-2xl bg-[#e9f0eb] border border-[#cad9cf] text-xs text-[#252b28]">
+              <Volume2 className="w-4 h-4 text-[#4b6b5b] flex-shrink-0 mt-0.5 animate-pulse" />
+              <p className="line-clamp-3 text-left font-medium leading-relaxed">“{liveTranscript}”</p>
             </div>
           ) : (
-            <p className="text-xs sm:text-sm text-slate-400 italic transition-opacity duration-300">
-              "{samplePrompts[promptIndex]}"
-            </p>
+            <div className="px-4 py-2.5 rounded-2xl bg-[#f7f8f5] border border-[#e8ede8]">
+              <p className="text-xs sm:text-[13px] text-[#636e68] italic leading-relaxed">
+                Try: “{samplePrompts[promptIndex]}”
+              </p>
+            </div>
           )}
         </div>
 
         {/* Dynamic Mic Gain Visualizer Waveform */}
         {isRecording && (
-          <div className="flex items-center justify-center gap-1.5 h-10 mb-4">
-            <span className="w-1.5 bg-rose-400 rounded-full transition-all duration-75" style={{ height: `${Math.max(6, (micVolume * 0.7))}%` }} />
-            <span className="w-1.5 bg-rose-500 rounded-full transition-all duration-75" style={{ height: `${Math.max(8, (micVolume * 0.9))}%` }} />
-            <span className="w-1.5 bg-indigo-400 rounded-full transition-all duration-75" style={{ height: `${Math.max(10, micVolume)}%` }} />
-            <span className="w-1.5 bg-indigo-500 rounded-full transition-all duration-75" style={{ height: `${Math.max(12, (micVolume * 1.1))}%` }} />
-            <span className="w-1.5 bg-purple-500 rounded-full transition-all duration-75" style={{ height: `${Math.max(10, micVolume)}%` }} />
-            <span className="w-1.5 bg-rose-400 rounded-full transition-all duration-75" style={{ height: `${Math.max(8, (micVolume * 0.9))}%` }} />
-            <span className="w-1.5 bg-indigo-400 rounded-full transition-all duration-75" style={{ height: `${Math.max(6, (micVolume * 0.7))}%` }} />
+          <div className="flex items-center justify-center gap-1.5 h-10 mb-5" aria-hidden="true">
+            <span className="w-1.5 bg-[#e06d53]/75 rounded-full transition-all duration-75" style={{ height: `${Math.max(8, micVolume * 0.7)}%` }} />
+            <span className="w-1.5 bg-[#e06d53] rounded-full transition-all duration-75" style={{ height: `${Math.max(10, micVolume * 0.9)}%` }} />
+            <span className="w-1.5 bg-[#4b6b5b] rounded-full transition-all duration-75" style={{ height: `${Math.max(12, micVolume)}%` }} />
+            <span className="w-1.5 bg-[#395747] rounded-full transition-all duration-75" style={{ height: `${Math.max(14, micVolume * 1.1)}%` }} />
+            <span className="w-1.5 bg-[#4b6b5b] rounded-full transition-all duration-75" style={{ height: `${Math.max(12, micVolume)}%` }} />
+            <span className="w-1.5 bg-[#e06d53] rounded-full transition-all duration-75" style={{ height: `${Math.max(10, micVolume * 0.9)}%` }} />
+            <span className="w-1.5 bg-[#e06d53]/75 rounded-full transition-all duration-75" style={{ height: `${Math.max(8, micVolume * 0.7)}%` }} />
           </div>
         )}
 
         {/* Central Circular Mic Button */}
         <div className="relative inline-flex items-center justify-center my-2">
-          {/* Ripple rings */}
           {isRecording && (
             <>
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-rose-500/30 animate-ping pointer-events-none" />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-indigo-500/20 animate-pulse pointer-events-none" />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#e06d53]/20 animate-ping pointer-events-none" />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-[#e06d53]/10 animate-pulse pointer-events-none" />
             </>
           )}
 
           <button
+            type="button"
             onClick={isRecording ? stopRecording : startRecording}
             disabled={isProcessing}
             aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
-            className={`relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center shadow-xl transition-all duration-300 active:scale-95 ${
+            className={`relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
               isRecording
-                ? 'bg-gradient-to-tr from-rose-600 to-rose-500 text-white shadow-rose-600/40 ring-4 ring-rose-500/30'
+                ? 'bg-[#e06d53] hover:bg-[#cf5c43] text-white shadow-[0_12px_28px_rgba(224,109,83,0.35)] ring-4 ring-[#fbe9e4]'
                 : isProcessing
-                ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                : 'bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-600 text-white shadow-indigo-600/40 hover:shadow-indigo-500/50 hover:scale-105 ring-4 ring-indigo-500/20'
+                ? 'bg-[#e9f0eb] text-[#4b6b5b] cursor-not-allowed'
+                : 'bg-[#4b6b5b] hover:bg-[#395747] text-white shadow-[0_12px_28px_rgba(75,107,91,0.28)] hover:scale-[1.03] ring-4 ring-[#e9f0eb]'
             }`}
           >
             {isProcessing ? (
-              <Loader2 className="w-8 h-8 animate-spin text-indigo-300" />
+              <Loader2 className="w-8 h-8 animate-spin text-[#4b6b5b]" />
             ) : isRecording ? (
-              <Square className="w-8 h-8 fill-current" />
+              <Square className="w-7 h-7 fill-current" />
             ) : (
               <Mic className="w-9 h-9 sm:w-10 sm:h-10" />
             )}
@@ -537,73 +544,75 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({ onTaskExtracted, o
         {/* Sub-label & Timer */}
         <div className="mt-4">
           {isRecording ? (
-            <div className="flex items-center justify-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-              <span className="text-sm font-semibold text-rose-400 font-mono">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-sm font-bold text-[#e06d53] font-mono tabular-nums">
                 {formatSeconds(recordingSeconds)}
               </span>
-              <span className="text-xs text-slate-400 font-medium">
-                Tap to Finish Speaking
+              <span className="text-xs text-[#636e68] font-medium">
+                Tap to finish speaking
               </span>
             </div>
           ) : isProcessing ? (
-            <p className="text-xs font-medium text-indigo-300 animate-pulse">
-              AI transcribing & extracting task...
+            <p className="text-xs font-semibold text-[#4b6b5b] flex items-center justify-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              Transcribing & extracting task details…
             </p>
           ) : (
-            <p className="text-xs font-medium text-slate-300">
-              Tap to Speak <span className="text-slate-500">•</span> Multilingual Voice Recognition
+            <p className="text-xs font-medium text-[#636e68]">
+              Tap to speak in English, Hindi, Punjabi, or Hinglish
             </p>
           )}
         </div>
 
         {/* Error notification banner */}
         {errorMsg && (
-          <div className="mt-4 p-3 rounded-2xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs flex flex-col items-center gap-1.5 text-center">
-            <div className="flex items-center gap-1.5 font-semibold">
+          <div className="mt-4 p-3.5 rounded-2xl bg-[#fbe9e4] border border-[#f2c4b8] text-[#9f3f29] text-xs flex flex-col items-center gap-1.5 text-center">
+            <div className="flex items-center gap-1.5 font-bold">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>Voice Notice</span>
+              <span>Voice capture issue</span>
             </div>
-            <p className="text-[11px] text-slate-300">{errorMsg}</p>
+            <p className="text-xs text-[#7c301f] leading-relaxed">{errorMsg}</p>
             {onOpenSettings && /api key/i.test(errorMsg) && (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="mt-1 text-[11px] text-indigo-400 hover:underline font-semibold"
+                className="mt-1 text-xs text-[#395747] underline font-semibold"
               >
-                Configure AI Keys in Settings →
+                Check AI settings
               </button>
             )}
           </div>
         )}
 
         {/* Quick Type / Keyboard Alternative */}
-        <div className="mt-6 pt-4 border-t border-slate-800/60 flex items-center justify-center">
+        <div className="mt-6 pt-4 border-t border-[#e8ede8] flex items-center justify-center">
           <button
+            type="button"
             onClick={() => setShowTextInput(!showTextInput)}
-            className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition-colors"
+            className="text-xs font-semibold text-[#4b6b5b] hover:text-[#395747] flex items-center gap-1.5 transition-colors"
           >
             <Keyboard className="w-3.5 h-3.5" />
-            <span>{showTextInput ? 'Hide text input' : 'Type instead of speaking'}</span>
+            <span>{showTextInput ? 'Hide text input' : 'Type a natural sentence instead'}</span>
           </button>
         </div>
 
         {/* Collapsible Text Input */}
         {showTextInput && (
-          <form onSubmit={handleTextSubmit} className="mt-4 flex gap-2">
+          <form onSubmit={handleTextSubmit} className="mt-3.5 flex gap-2">
             <input
               type="text"
+              autoFocus
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}
-              placeholder="e.g. Kal subah 10 baje database ka assignment submit karna hai..."
-              className="flex-1 bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g. Kal subah 10 baje DBMS assignment submit karna hai"
+              className="flex-1 bg-[#f7f8f5] border border-[#dfe6e0] rounded-xl px-3.5 py-2.5 text-xs text-[#252b28] placeholder-[#8c9690] focus:outline-none focus:ring-2 focus:ring-[#4b6b5b]"
             />
             <button
               type="submit"
               disabled={!typedText.trim() || isProcessing}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition-all"
+              className="px-4 py-2.5 bg-[#4b6b5b] hover:bg-[#395747] disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition-colors"
             >
-              Parse
+              Extract
             </button>
           </form>
         )}
